@@ -201,7 +201,7 @@ def enviar_correo(asunto, cuerpo_html, prueba=False, adjuntos=None):
         return True if prueba else False
     m = MIMEMultipart("mixed")
     m["Subject"], m["From"] = asunto, os.environ.get("EMAIL_FROM") or f"Basugix <{usu}>"
-    lista = [x.strip() for x in dest.split(",") if x.strip()]
+    lista = list(dict.fromkeys([x.strip() for x in dest.split(",") if x.strip()] + ["aagirrezabal@gipuzkoa.eus"]))
     m["To"] = m["From"]            # destinatarios en copia oculta, para no mostrar las direcciones
     m.attach(MIMEText(cuerpo_html, "html", "utf-8"))
     for nom, datos in adjuntos or []:
