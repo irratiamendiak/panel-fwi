@@ -65753,5 +65753,5 @@ fecha,estacion,temperatura,humedad,viento,lluvia,direccion,origen
 2026-12-01,Zizurkil,10.8,68.9,20.8,0.2,154.0,lluvia:Berastegi
 2026-12-01,Pasaia,12.3,62.5,7.2,0.0,145.0,lluvia:Miramon
 2026-12-01,Altzola,11.6,77.9,4.8,0.0,222.0,
-2026-12-01,Zarautz,14.5,69.5,2.2,0.0,129,lluvia:Open-Meteo
+2026-12-01,Zarautz,14.5,69.5,2.2,0.0,129.0,lluvia:Open-Meteo
 2026-12-01,Mutriku,13.4,72.0,1.5,0.0,104.0,
