@@ -319,14 +319,14 @@ def preparar_boletin(d, hoy):
     valores = ""
     if u and u["fecha"] == hoy:
         b = bgx(ifg_de(u))
-        valores = (f"FWI {fnum(u['fwi'])}" + (f" · Basugix {fnum(b)}" if b is not None else "")
-                   + (f" · ICONA {int(round(u['icona']))}" if u.get("icona") is not None else ""))
+        valores = " · ".join(x for x in ((f"Basugix {fnum(b)}" if b is not None else ""),
+                                         (f"GBSI {int(round(u['icona']))}" if u.get("icona") is not None else "")) if x)
     f = date.fromisoformat(hoy)
     try:
         pdf = informe_pdf_bytes(d)
         # Guardar una copia para poder descargar y revisar el PDF desde los artefactos de GitHub Actions.
-        Path(f"Basugix_{hoy}.pdf").write_bytes(pdf)
-        print(f"PDF generado para revisión: Basugix_{hoy}.pdf ({len(pdf)} bytes)")
+        Path(f"GBSI_{hoy}.pdf").write_bytes(pdf)
+        print(f"PDF generado para revisión: GBSI_{hoy}.pdf ({len(pdf)} bytes)")
     except Exception as e:
         print("No se ha podido generar el informe PDF:", type(e).__name__, e)
         pdf = None
@@ -341,12 +341,12 @@ def correo_diario(d, hoy, prueba, bol):
         cuerpo = ('<div style="max-width:640px;font-family:system-ui,Segoe UI,Roboto,sans-serif;color:#14231c;font-size:15px;line-height:1.5">'
                   f'<p style="font-size:18px;font-weight:700;margin:0 0 6px">Baso sute arriskua Gipuzkoan · {fecha_eu}</p>'
                   + (f'<p style="margin:0 0 10px">GIPUZKOA: <b>{valores}</b></p>' if valores else "")
-                  + '<p style="margin:0 0 10px">Eranskinean, eguneko txostena (PDF, bi orri): FWI, Basugix eta ICONA indizeen mapak '
+                  + '<p style="margin:0 0 10px">Eranskinean, eguneko txostena (PDF, bi orri): Basugix eta GBSI indizeen mapak '
                   '(gaurko datua eta 3 eguneko iragarpena), DC eta ISI estazioz estazio, eta eguraldia (eguzki-eguerdiko neurketa eta '
                   '3 eguneko iragarpena), metodologiarekin.</p>'
                   '<p style="margin:0;color:#56636b;font-size:13px">Datuak: Euskalmet, Open-Meteo</p></div>')
         return enviar_correo(f"Baso sute arriskua Gipuzkoan · {fecha_eu}" + (f" · {valores}" if valores else ""), cuerpo, prueba,
-                             adjuntos=[(f"Basugix_{hoy}.pdf", pdf)])
+                             adjuntos=[(f"GBSI_{hoy}.pdf", pdf)])
     cuerpo = ('<div style="max-width:760px;margin:0 auto;font-family:system-ui,Segoe UI,Roboto,sans-serif;color:#14231c">'
               + bloque_correo(d, "eu", hoy) + "</div>")
     return enviar_correo(f"Baso sute arriskua · {hoy}" + (f" · GIPUZKOA {valores}" if valores else ""), cuerpo, prueba)
@@ -362,7 +362,7 @@ def telegram_boletin(hoy, prueba, bol, est):
         return False
     pie = (f"🔥 <b>Baso sute arriskua Gipuzkoan</b>\n{bol['fecha_eu']}"
            + (f"\nGIPUZKOA: <b>{bol['valores']}</b>" if bol["valores"] else ""))
-    return enviar_telegram_documento(f"Basugix_{hoy}.pdf", bol["pdf"], pie, prueba=prueba)
+    return enviar_telegram_documento(f"GBSI_{hoy}.pdf", bol["pdf"], pie, prueba=prueba)
 
 
 # ---------------------------------------------------------------- Telegram: avisos técnicos
@@ -393,7 +393,7 @@ def main():
         adj = []
         try:
             datos = json.loads(DATOS.read_text(encoding="utf-8"))
-            adj = [(f"Basugix_proba_{datetime.now(ZONA).date().isoformat()}.pdf", informe_pdf_bytes(datos))]
+            adj = [(f"GBSI_proba_{datetime.now(ZONA).date().isoformat()}.pdf", informe_pdf_bytes(datos))]
         except Exception as e:
             print("Informe PDF: ERROR", type(e).__name__, e)
         try:

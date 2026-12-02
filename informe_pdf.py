@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
 """
-Informe PDF diario del panel de riesgo de incendios de Gipuzkoa (para adjuntarlo al correo).
+Informe PDF diario del panel de riesgo de incendios de Gipuzkoa (para adjuntarlo al correo y a Telegram).
 
-Contenido (A4, euskera y castellano):
-  1. Resumen: último dato y previsión a 3 días de FWI, Basugix e ICONA por estación.
-  2-4. Una página por índice con 4 mapas (dato del día + 3 días de previsión).
-  5. Meteorología al mediodía solar: tabla y mapas (temperatura, humedad, viento, lluvia 24 h).
-  6. Previsión meteorológica a 3 días: tabla y 12 mapas.
-Los mapas colorean las zonas de influencia de cada estación (docs/data/zonas.geojson) y dibujan el
-contorno de Gipuzkoa (docs/data/gipuzkoa.geojson, si existe).
+Contenido (A4, euskera, 2 hojas):
+  Hoja 1. Basugix y GBSI: 4 mapas por índice (dato del día + 3 días de previsión), con la media ponderada de
+          GIPUZKOA encima de cada mapa; DC e ISI estación por estación con las barras coloreadas por nivel.
+  Hoja 2. Eguraldia (temperatura, humedad, viento y lluvia: dato del día + 3 días de previsión) y metodología.
+Los mapas se interpolan entre las estaciones y se recortan con el contorno de Gipuzkoa (docs/data/gipuzkoa.geojson).
 
-Uso:  from informe_pdf import generar;  generar(datos_fwi_json, "informe.pdf")
+Uso:  from informe_pdf import generar;  generar(datos_fwi_json, "GBSI_AAAA-MM-DD.pdf")
 """
 import json, math
 from datetime import date
@@ -57,16 +55,12 @@ P = lambda t, s="p": Paragraph(t, ST[s])
 COL = ["#2f8f5b", "#8fbf3f", "#f0c53b", "#ee8a2e", "#d9382b", "#7a1f4d"]
 FG = ["#ffffff", "#14231c", "#14231c", "#14231c", "#ffffff", "#ffffff"]
 NIV = ["Oso baxua", "Baxua", "Ertaina", "Handia", "Oso handia", "Muturrekoa"]
-NIV_ICO = ["Hutsa", "Baxua", "Ertaina", "Handia", "", "Muturrekoa"]
+NIV_ICO = ["Hutsa", "Baxua", "Ertaina", "Handia", "", "Muturrekoa"]   # nombres de los niveles del GBSI
 
 
 def bgx(d):
     i = d.get("ifg")
     return None if i is None else max(0.0, 20 + 10 * math.log2(max(i, 1e-6)))
-
-
-def idx_fwi(v):
-    return None if v is None else sum(v > t for t in (5.2, 11.2, 21.3, 38, 50))
 
 
 def idx_bgx(v):
@@ -81,12 +75,10 @@ def idx_ico(v):
 
 
 INDICES = {   # nombre: (valor, índice de nivel, formato, leyenda)
-    "FWI": (lambda d: d.get("fwi"), idx_fwi, lambda v: f"{v:.1f}".replace(".", ","),
-            [(0, "< 5,2"), (1, "5,2–11,2"), (2, "11,2–21,3"), (3, "21,3–38"), (4, "38–50"), (5, "≥ 50")]),
     "Basugix": (bgx, idx_bgx, lambda v: f"{v:.1f}".replace(".", ","),
                 [(0, "< 10"), (1, "10–20"), (2, "20–30"), (3, "30–40"), (4, "40–50"), (5, "≥ 50")]),
-    "ICONA": (lambda d: d.get("icona"), idx_ico, lambda v: str(int(round(v))),
-              [(0, "0"), (1, "1–4"), (2, "5–8"), (3, "9–12"), (5, "≥ 13")]),
+    "GBSI": (lambda d: d.get("icona"), idx_ico, lambda v: str(int(round(v))),
+             [(0, "0"), (1, "1–4"), (2, "5–8"), (3, "9–12"), (5, "≥ 13")]),
 }
 
 # ---------------------------------------------------------------- escalas meteorológicas (las de la web)
@@ -280,7 +272,7 @@ def color_meteo(var):
 def leyenda_niveles(nombre):
     items = INDICES[nombre][3]
     celdas = [[Paragraph(f'<font color="{FG[i]}"><b>{r}</b></font><br/><font size="6" color="{FG[i]}">'
-                         f'{(NIV_ICO if nombre == "ICONA" else NIV)[i]}</font>', ST["c"]) for i, r in items]]
+                         f'{(NIV_ICO if nombre == "GBSI" else NIV)[i]}</font>', ST["c"]) for i, r in items]]
     t = Table(celdas, colWidths=[174 * mm / len(items)] * len(items))
     t.setStyle(TableStyle([*[("BACKGROUND", (k, 0), (k, 0), colors.HexColor(COL[i])) for k, (i, _) in enumerate(items)],
                            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 2)]))
@@ -319,35 +311,6 @@ def nombre(e):
     return "GIPUZKOA" if e.get("resumen") else e["nombre"]
 
 
-def tabla_resumen(dias, ests):
-    cab1 = [P("Estazioa<br/>Estación", "ch")] + [P(("<b>Azken datua / Último dato</b>" if i == 0 else "<b>Iragarpena / Previsión</b>")
-                                                     + "<br/>" + ffecha(f), "ch") for i, (f, _) in enumerate(dias)]
-    filas = [[c for c in cab1 for _ in ((0,) if c is cab1[0] else (0, 1, 2))]]
-    filas[0] = [cab1[0]] + sum([[c, "", ""] for c in cab1[1:]], [])
-    filas.append([""] + ["FWI", "Basugix", "ICONA"] * len(dias))
-    estilo = [("BACKGROUND", (0, 0), (-1, 1), VERDE), ("TEXTCOLOR", (0, 1), (-1, 1), colors.white), ("FONTNAME", (0, 0), (-1, -1), "DV"),
-              ("FONTSIZE", (0, 1), (-1, -1), 7), ("ALIGN", (1, 1), (-1, -1), "CENTER"), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-              ("SPAN", (0, 0), (0, 1)), ("GRID", (0, 0), (-1, -1), 0.3, colors.HexColor("#cfd6da")),
-              ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 2)]
-    for k in range(len(dias)):
-        estilo.append(("SPAN", (1 + 3 * k, 0), (3 + 3 * k, 0)))
-    for r, e in enumerate(ests, start=2):
-        n = nombre(e); fila = [P(f"<b>{n}</b>" if e.get("resumen") else n, "cl")]
-        for k, (f, datos) in enumerate(dias):
-            x = datos.get(n)
-            for j, ind in enumerate(("FWI", "Basugix", "ICONA")):
-                val, idxf, fmtf, _ = INDICES[ind]
-                v = val(x) if x else None
-                fila.append(fmtf(v) if v is not None else "—")
-                if v is not None:
-                    i = idxf(v); c = 1 + 3 * k + j
-                    estilo += [("BACKGROUND", (c, r), (c, r), colors.HexColor(COL[i])), ("TEXTCOLOR", (c, r), (c, r), colors.HexColor(FG[i]))]
-        filas.append(fila)
-    t = Table(filas, colWidths=[24 * mm] + [12.5 * mm] * (3 * len(dias)), repeatRows=2)
-    t.setStyle(TableStyle(estilo))
-    return t
-
-
 # ---------------------------------------------------------------- informe (2 páginas)
 def leyenda_niveles_compacta(nombre, ancho):
     items = INDICES[nombre][3]
@@ -355,78 +318,139 @@ def leyenda_niveles_compacta(nombre, ancho):
     w = ancho / len(items)
     for k, (i, r) in enumerate(items):
         d.add(Rect(k * w, 0, w - 1, 10, fillColor=colors.HexColor(COL[i]), strokeColor=None))
-        d.add(String(k * w + w / 2 - 0.5, 3, r + "  " + (NIV_ICO if nombre == "ICONA" else NIV)[i],
+        d.add(String(k * w + w / 2 - 0.5, 3, r + "  " + (NIV_ICO if nombre == "GBSI" else NIV)[i],
                      fontName="DV", fontSize=5.3, fillColor=colors.HexColor(FG[i]), textAnchor="middle"))
     return d
 
 
-from reportlab.graphics.charts.barcharts import VerticalBarChart
-from reportlab.graphics.charts.legends import Legend
+# ---------------------------------------------------------------- diseño técnico (cabecera, secciones, gráficos por nivel)
+NAVY = colors.HexColor("#0f2a3d"); ACC = colors.HexColor("#1f6f54")
+SOFT = colors.HexColor("#f3f6f8"); LINEA = colors.HexColor("#d5dde3")
+ST["sec"] = ParagraphStyle("sec", fontName="DVB", fontSize=10, leading=12, textColor=NAVY)
+ST["cd"] = ParagraphStyle("cd", fontName="DVB", fontSize=7.4, leading=9, alignment=1, textColor=NAVY)
+ST["cs"] = ParagraphStyle("cs", fontName="DV", fontSize=6, leading=7.5, alignment=1, textColor=GRIS)
+ST["gz"] = ParagraphStyle("gz", fontName="DVB", fontSize=6.6, leading=8, textColor=NAVY)
 
-COL_DIAS = ["#1f5f46", "#6f9e8c", "#a3c2b6", "#d0e2db"]     # dato real (oscuro) y 3 días de previsión (más claros)
+# Niveles de DC e ISI: clasificación canadiense (CFFDRS). Orientativos, no calibrados para Gipuzkoa.
+NIV5 = {"dc": [(0, 0), (145, 2), (255, 3), (335, 4), (430, 5)],      # (umbral, índice en COL)
+        "isi": [(0, 0), (2, 2), (5, 3), (9, 4), (18, 5)]}
+NOM5 = {0: "Baxua", 2: "Ertaina", 3: "Handia", 4: "Oso handia", 5: "Muturrekoa"}
 
 
-def grafico_barras(dias, var, titulo, ancho, alto=46 * mm):
-    """Barras agrupadas: una estación por grupo, una barra por día (dato real + previsión)."""
+def tinte(h, a=0.14):
+    r, g, b = rgb_hex(h)
+    return colors.Color(*(1 - a + a * v / 255 for v in (r, g, b)))
+
+
+def nivel5(v, niv):
+    idx = niv[0][1]
+    for u, i in niv:
+        if v >= u:
+            idx = i
+    return idx
+
+
+def seccion(texto):
+    t = Table([["", P(texto, "sec")]], colWidths=[1.3 * mm, 184 * mm])
+    t.setStyle(TableStyle([("BACKGROUND", (0, 0), (0, 0), ACC), ("LINEBELOW", (0, 0), (-1, 0), 0.4, LINEA),
+                           ("LEFTPADDING", (0, 0), (-1, -1), 0), ("LEFTPADDING", (1, 0), (1, 0), 5),
+                           ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 3)]))
+    return t
+
+
+def grafico_niveles(dias, var, titulo, ancho, vmax, dec, ticks):
+    """Barras horizontales: una estación por bloque y 4 barras (dato del día + 3 días de previsión).
+    El color de cada barra es su nivel; el fondo marca las bandas de nivel."""
+    niv = NIV5[var]
     nombres = sorted({n for _, datos in dias for n, x in datos.items() if n != "GIPUZKOA" and x and x.get(var) is not None})
-    series = [[(datos.get(n) or {}).get(var) or 0 for n in nombres] for _, datos in dias]
+    bloque, bh, paso = 18.4, 3.4, 4.2
+    alto_g = bloque * len(nombres); alto = alto_g + 30
+    px0, px1 = 47, ancho - 20; sc = (px1 - px0) / vmax; top = alto - 20
     d = Drawing(ancho, alto)
-    c = VerticalBarChart()
-    c.x, c.y, c.width, c.height = 22, 30, ancho - 30, alto - 44
-    c.data = series
-    c.categoryAxis.categoryNames = nombres
-    c.categoryAxis.labels.angle = 40; c.categoryAxis.labels.boxAnchor = "ne"; c.categoryAxis.labels.dx = 2; c.categoryAxis.labels.dy = -2
-    c.categoryAxis.labels.fontName = "DV"; c.categoryAxis.labels.fontSize = 5.5
-    c.valueAxis.valueMin = 0
-    c.valueAxis.labels.fontName = "DV"; c.valueAxis.labels.fontSize = 5.5
-    c.valueAxis.visibleGrid = True; c.valueAxis.gridStrokeColor = colors.HexColor("#dfe4e7"); c.valueAxis.gridStrokeWidth = 0.4
-    c.categoryAxis.strokeColor = colors.HexColor("#8a969c"); c.valueAxis.strokeColor = colors.HexColor("#8a969c")
-    c.barSpacing = 0.4; c.groupSpacing = 4; c.barWidth = 4
-    for i in range(len(series)):
-        c.bars[i].fillColor = colors.HexColor(COL_DIAS[i]); c.bars[i].strokeColor = None
-    d.add(c)
-    d.add(String(0, alto - 9, titulo, fontName="DVB", fontSize=8, fillColor=TINTA))
+    d.add(String(0, alto - 8, titulo, fontName="DVB", fontSize=7.2, fillColor=ACC))
+    for k, (u, ci) in enumerate(niv):
+        hi = niv[k + 1][0] if k + 1 < len(niv) else vmax
+        if u >= vmax:
+            continue
+        hi = min(hi, vmax)
+        d.add(Rect(px0 + u * sc, top - alto_g, (hi - u) * sc, alto_g, fillColor=tinte(COL[ci]), strokeColor=None))
+        d.add(Rect(px0 + u * sc, top + 1.5, (hi - u) * sc - 1, 9, fillColor=colors.HexColor(COL[ci]), strokeColor=None))
+        d.add(String(px0 + (u + hi) / 2 * sc, top + 4.2, NOM5[ci], fontName="DVB", fontSize=4.8,
+                     fillColor=colors.HexColor(FG[ci]), textAnchor="middle"))
+    for t in ticks:
+        d.add(Line(px0 + t * sc, top, px0 + t * sc, top - alto_g, strokeColor=LINEA, strokeWidth=0.3))
+        d.add(String(px0 + t * sc, top - alto_g - 7, fnum(t, 0), fontName="DV", fontSize=5.4, fillColor=GRIS, textAnchor="middle"))
+    d.add(Line(px0, top, px0, top - alto_g, strokeColor=NAVY, strokeWidth=0.6))
+    for r, n in enumerate(nombres):
+        yt = top - r * bloque
+        if r % 2:
+            d.add(Rect(0, yt - bloque, px0, bloque, fillColor=SOFT, strokeColor=None))
+        d.add(String(2, yt - bloque / 2 - 2, n, fontName="DVB", fontSize=5.8, fillColor=NAVY))
+        for k, (f, datos) in enumerate(dias):
+            v = (datos.get(n) or {}).get(var)
+            if v is None:
+                continue
+            yb = yt - 1.3 - k * paso - bh
+            w = max(min(v, vmax) * sc, 0.8)
+            d.add(Rect(px0, yb, w, bh, fillColor=colors.HexColor(COL[nivel5(v, niv)]),
+                       strokeColor=NAVY if k == 0 else None, strokeWidth=0.35))
+            d.add(String(px0 - 2, yb + 0.5, ("0", "+1", "+2", "+3")[k], fontName="DV", fontSize=3.6, fillColor=GRIS, textAnchor="end"))
+            d.add(String(px0 + w + 2, yb + 0.5, fnum(v, dec), fontName="DV", fontSize=3.9, fillColor=NAVY))
     return d
 
 
-def leyenda_dias(dias, ancho):
-    """Leyenda común de los gráficos: dato real y días de previsión."""
-    d = Drawing(ancho, 10)
-    x = 0
-    for k, (f, _) in enumerate(dias):
-        t = ("Gaurko datua · " if k == 0 else "Iragarpena · ") + ffecha(f)
-        d.add(Rect(x, 1.5, 8, 6, fillColor=colors.HexColor(COL_DIAS[k]), strokeColor=None))
-        d.add(String(x + 11, 2.5, t, fontName="DV", fontSize=6.5, fillColor=TINTA))
-        x += 11 + pdfmetrics.stringWidth(t, "DV", 6.5) + 14
-    return d
+def tarjeta(k, f, datos, nombre_ind, mapa, ancho_m):
+    """Una celda: día, media ponderada de GIPUZKOA (con el color de su nivel) y el mapa."""
+    val, idxf, fmtf, _ = INDICES[nombre_ind]
+    vals, etq = {}, {}
+    for n, x in datos.items():
+        v = val(x) if x else None
+        if v is not None and n != "GIPUZKOA":
+            vals[n] = v; etq[n] = fmtf(v)
+    g = datos.get("GIPUZKOA"); vg = val(g) if g else None
+    if vg is None:
+        chip = Table([[P("Gipuzkoa", "gz"), P("—", "c")]], colWidths=[17 * mm, 15 * mm])
+    else:
+        i = idxf(vg)
+        chip = Table([[P("Gipuzkoa", "gz"), Paragraph(f'<font color="{FG[i]}"><b>{fmtf(vg)}</b></font>', ParagraphStyle(
+            "v", fontName="DVB", fontSize=8.6, leading=10, alignment=1))]], colWidths=[17 * mm, 15 * mm])
+        chip.setStyle(TableStyle([("BACKGROUND", (1, 0), (1, 0), colors.HexColor(COL[i]))]))
+    chip.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("TOPPADDING", (0, 0), (-1, -1), 1.5),
+                              ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5), ("LEFTPADDING", (0, 0), (-1, -1), 2), ("RIGHTPADDING", (0, 0), (-1, -1), 2)]))
+    return [P(ffecha(f), "cd"), P("Gaurko datua" if k == 0 else "Iragarpena", "cs"), Spacer(1, 2), chip, Spacer(1, 3),
+            mapa.continuo(ancho_m, vals, color_indice(nombre_ind), etq, letra=4.8)]
 
 
-METODO_INDIZEAK = [
-    "<b>Datuak.</b> Euskalmeten estazioak, eguzki-eguerdian (13:00 neguan, 14:00 udan). Tenperatura, hezetasun erlatiboa eta haizea "
-    "ordu horretakoak dira; euria, aurreko 24 orduetan metatutakoa. Mutriku: Open-Meteo eredua (ez dago estaziorik); Altzola: haizea "
-    "eredutik; Zarautz: euria Inurritzatik.",
-    "<b>FWI</b> (Fire Weather Index, Kanadako sistema): erregai finaren, humus-geruzaren eta lehortearen hezetasun-kodeak (FFMC, DMC, DC), "
-    "hedapen-indizea (ISI) eta erregai erabilgarria (BUI) konbinatzen ditu. Mailak: EFFIS (Europako Baso Suteen Informazio Sistema). "
-    "<b>DC</b>: lur-geruza sakonen lehortea, aste eta hilabeteetako euririk ezak metatua (geldo aldatzen da). <b>ISI</b>: suaren hasierako "
-    "hedapen-abiadura, erregai finaren hezetasunaren eta haizearen araberakoa (egunetik egunera asko aldatzen da).",
-    "<b>Basugix</b>: Gipuzkoarako egokitutako indizea. Egun ertainarekiko sute-probabilitatea adierazten du, EGIF 2010-2025 sute-erregistroarekin "
-    "kalibratua (FWI, abendutik apirilera bitarteko garaia eta hego haizea). 20 = egun ertaina; 10 puntu gehiago = probabilitatea bikoitza.",
-    "<b>ICONA</b>: ICONAren indize sintetiko aldatua (1968). Lehortea, euria, hezetasuna eta haizea taulen bidez konbinatzen ditu (oinarria 0-16), "
-    "eta lehorte luzearen eta hego haize lehorraren zuzenketak gehitzen zaizkio. Urtaroko taulak Gipuzkoara egokituta daude (larriena "
-    "udazken-neguan). 13 edo gehiago = muturrekoa.",
-    "<b>Iragarpena</b>: Open-Meteo eredua, egun bakoitzeko eguzki-eguerdirako, estazio bakoitzaren portaerarekin zuzendua. Gaurko "
-    "estimazioan, dagoeneko neurtutako euria benetakoa da. <b>Mapak</b>: estazioen balioen arteko interpolazioa (distantziaren alderantzizkoa), "
-    "Gipuzkoako mugarekin moztua; joera orokorrak erakusten dituzte, ez haran bakoitzeko xehetasuna.",
-]
+def bloque_indice(dias, nombre_ind, mapa):
+    ancho_m = 40 * mm
+    t = Table([[tarjeta(k, f, datos, nombre_ind, mapa, ancho_m) for k, (f, datos) in enumerate(dias)]], colWidths=[46.5 * mm] * 4)
+    t.setStyle(TableStyle([("BACKGROUND", (0, 0), (0, 0), colors.HexColor("#eef1f3")), ("BOX", (0, 0), (-1, -1), 0.4, LINEA),
+                           ("INNERGRID", (0, 0), (-1, -1), 0.4, LINEA), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                           ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4)]))
+    return t
+
+
+METODO_BASUGIX = ("<b>Basugix.</b> Gipuzkoarako egokitutako indizea. Egun ertainarekiko sute-probabilitatea adierazten du, EGIF 2010-2025 "
+                  "sute-erregistroarekin kalibratua (FWI, abendutik apirilera bitarteko garaia eta hego haizea). 20 = egun ertaina; "
+                  "10 puntu gehiago = probabilitatea bikoitza. Egun ertainarekiko, mailaz maila: ×0,2 · ×0,7 · ×1,7 · ×3,1 · ×5,3 · ×8,8.")
+METODO_GBSI = ("<b>GBSI.</b> ICONAren indize sintetiko aldatua (1968). Lehortea, euria, hezetasuna eta haizea taulen bidez konbinatzen ditu "
+               "(oinarria 0-16), eta lehorte luzearen eta hego haize lehorraren zuzenketak gehitzen zaizkio. Urtaroko taulak "
+               "Gipuzkoara egokituta daude (larriena udazken-neguan). 13 edo gehiago = muturrekoa.")
+METODO_DC_ISI = ("<b>DC (lehorte-kodea).</b> Lur-geruza sakonen lehortea (10-20 cm inguru): aste eta hilabeteetako euririk ezak metatzen du, "
+                 "eta geldo aldatzen da. <b>ISI (hasierako hedapen-indizea).</b> Suaren hasierako hedapen-abiadura: erregai finaren "
+                 "hezetasunaren eta haizearen araberakoa; egunetik egunera asko aldatzen da (haizearen 13 km/h-ko igoerak ia bikoizten du). "
+                 "Barren mailak Kanadako CFFDRS sailkapenekoak dira (DC: 145 · 255 · 335 · 430; ISI: 2 · 5 · 9 · 18) eta ez daude "
+                 "Gipuzkoarako kalibratuta.")
+METODO_GIPUZKOA = ("<b>Gipuzkoa.</b> Mapen gaineko balioa estazioen indizeen batez besteko haztatua da, eragin-eremuen azalerarekin "
+                   "(webeko GIPUZKOA txartelaren berbera).")
 METODO_EGURALDIA = [
-    "<b>Neurketak.</b> Euskalmeten estazioak, eguzki-eguerdian (13:00 neguan, 14:00 udan). Tenperatura, hezetasun erlatiboa eta haizea "
-    "(abiadura eta norabidea) eguzki-eguerdiko orduko neurketak dira (ez eguneko batezbestekoa edo haize-bolada maximoa); euria, berriz, aurreko 24 orduetan metatutakoa (aurreko eguneko eguzki-eguerditik "
-    "egun horretakora arte). Mutriku: Open-Meteo eredua; Altzola: haizea eredutik; Zarautz: euria Inurritzatik.",
-    "<b>Iragarpena.</b> Open-Meteo eredua (CC BY 4.0): tenperatura, hezetasuna eta haizea egun bakoitzeko eguzki-eguerdirako, eta euria "
-    "aurreko 24 orduetarako, neurketen irizpide berarekin.",
-    "<b>Mapak.</b> Estazioen balioen arteko interpolazioa (distantziaren alderantzizkoa), Gipuzkoako mugarekin moztua, legendako tarteen "
-    "koloreekin. Haizea: geziek haizeak nora jotzen duen adierazten dute (gorriz, hegoaldekoa). Joera orokorrak erakusten dituzte, ez haran "
-    "bakoitzeko xehetasuna.",
+    "<b>Neurketak.</b> Euskalmeten estazioak, eguzki-eguerdian (13:00 neguan, 14:00 udan): tenperatura, hezetasuna eta haizea ordu "
+    "horretakoak dira (ez eguneko batezbestekoa edo bolada maximoa); euria, aurreko 24 orduetan metatutakoa. Mutriku: Open-Meteo eredua; "
+    "Altzola: haizea eredutik; Zarautz: euria Inurritzatik.",
+    "<b>Iragarpena.</b> Open-Meteo eredua (CC BY 4.0), egun bakoitzeko eguzki-eguerdirako, estazio bakoitzaren portaerarekin zuzendua. "
+    "Gaurko estimazioan, dagoeneko neurtutako euria benetakoa da.",
+    "<b>Mapak.</b> Estazioen arteko interpolazioa (distantziaren alderantzizkoa), Gipuzkoako mugarekin moztua. Haizea: geziek haizeak "
+    "nora jotzen duen adierazten dute (gorriz, hegoaldekoa). Joera orokorrak erakusten dituzte, ez haran bakoitzeko xehetasuna.",
 ]
 
 
@@ -436,74 +460,70 @@ def generar(d, ruta, zonas_path="docs/data/zonas.geojson", contorno_path="docs/d
     mapa = Mapa(zonas, contorno)
     dias = dias_informe(d)
     hoy = dias[0][0]
+    W_, H_ = A4
     doc = SimpleDocTemplate(str(ruta), pagesize=A4, leftMargin=12 * mm, rightMargin=12 * mm, topMargin=11 * mm, bottomMargin=12 * mm,
-                            title=f"Gipuzkoako baso sute arriskua · {hoy}")
+                            title=f"GBSI · Gipuzkoako baso sute indizeak · {hoy}", author="panel-fwi · Euskalmet, Open-Meteo")
 
     def pie(c, doc_):
-        c.saveState(); c.setFont("DV", 6.5); c.setFillColor(GRIS)
-        c.drawString(12 * mm, 6.5 * mm, f"Gipuzkoako baso sute arriskua · {ffecha(hoy)} · Datuak: Euskalmet, Open-Meteo")
-        c.drawRightString(A4[0] - 12 * mm, 6.5 * mm, f"{doc_.page}/2"); c.restoreState()
+        c.setFont("DV", 6.5); c.setFillColor(GRIS)
+        c.drawString(12 * mm, 6.5 * mm, f"GBSI · Gipuzkoako baso sute indizeak · {hoy} · Datuak: Euskalmet, Open-Meteo")
+        c.drawRightString(W_ - 12 * mm, 6.5 * mm, f"{doc_.page}/2")
 
-    est_m = ParagraphStyle("m", fontName="DV", fontSize=7, leading=9, textColor=TINTA, spaceAfter=3)
+    def primera(c, doc_):
+        c.saveState()
+        c.setFillColor(NAVY); c.rect(0, H_ - 26 * mm, W_, 26 * mm, fill=1, stroke=0)
+        c.setFillColor(ACC); c.rect(0, H_ - 27.2 * mm, W_, 1.2 * mm, fill=1, stroke=0)
+        c.roundRect(12 * mm, H_ - 20 * mm, 17 * mm, 11 * mm, 1.5 * mm, fill=1, stroke=0)
+        c.setFillColor(colors.white); c.setFont("DVB", 10); c.drawCentredString(20.5 * mm, H_ - 16.3 * mm, "GBSI")
+        c.setFont("DVB", 14); c.drawString(33 * mm, H_ - 13 * mm, "Gipuzkoako baso sute indizeak")
+        c.setFont("DV", 7); c.setFillColor(colors.HexColor("#b9c7d3"))
+        c.drawString(33 * mm, H_ - 19 * mm, "Eguneko txostena · Basugix eta GBSI · Euskalmet eta Open-Meteo datuak")
+        c.setFillColor(colors.white); c.setFont("DVB", 14); c.drawRightString(W_ - 12 * mm, H_ - 13 * mm, hoy)
+        c.setFont("DV", 6.8); c.setFillColor(colors.HexColor("#b9c7d3"))
+        c.drawRightString(W_ - 12 * mm, H_ - 19 * mm, f"Azken datua: {ffecha(hoy)} · eguzki-eguerdia")
+        pie(c, doc_); c.restoreState()
+
+    def resto(c, doc_):
+        c.saveState()
+        c.setFillColor(NAVY); c.rect(0, H_ - 14 * mm, W_, 14 * mm, fill=1, stroke=0)
+        c.setFillColor(ACC); c.rect(0, H_ - 15 * mm, W_, 1 * mm, fill=1, stroke=0)
+        c.roundRect(12 * mm, H_ - 11 * mm, 13 * mm, 7 * mm, 1.2 * mm, fill=1, stroke=0)
+        c.setFillColor(colors.white); c.setFont("DVB", 7.5); c.drawCentredString(18.5 * mm, H_ - 8.6 * mm, "GBSI")
+        c.setFont("DVB", 9.5); c.drawString(30 * mm, H_ - 9 * mm, "Eguraldia eta metodologia")
+        c.drawRightString(W_ - 12 * mm, H_ - 9 * mm, hoy)
+        pie(c, doc_); c.restoreState()
+
+    est_m = ParagraphStyle("m", fontName="DV", fontSize=6.8, leading=8.8, textColor=TINTA, spaceAfter=2.5)
     GRIS_HOY = colors.HexColor("#eef1f3")
-
-    def separar(estilo, filas_mapa):
-        """Columna del dato real (columna 1): fondo gris claro. Entre ella y las previsiones hay dos columnas
-        estrechas vacías (2 y 3) y la línea va entre ellas, así nunca toca los mapas. Solo en la cabecera y en
-        las filas de mapas, no en las leyendas."""
-        for r in [0] + filas_mapa:
-            estilo += [("BACKGROUND", (1, r), (1, r), GRIS_HOY), ("LINEAFTER", (2, r), (2, r), 1.2, colors.HexColor("#8a969c"))]
-        estilo += [("LEFTPADDING", (1, 0), (-1, -1), 2), ("RIGHTPADDING", (1, 0), (-1, -1), 2)]
-        return estilo
-
-    def cab(primera):
-        c = [""] + [P((f"<b>{primera}</b>" if k == 0 else "<b>Iragarpena</b>") + "<br/>" + ffecha(f), "c") for k, (f, _) in enumerate(dias)]
-        return c[:2] + ["", ""] + c[2:]                     # hueco de separación tras el dato real
-    con_hueco = lambda fila: fila[:2] + ["", ""] + fila[2:]
     s = []
-    # ---------- hoja 1: índices
-    s.append(P("Baso sute arriskua Gipuzkoan", "t"))
-    s.append(P(f"Azken datua: <b>{ffecha(hoy)}</b> (eguzki-eguerdia) · Iragarpena: {', '.join(ffecha(f) for f, _ in dias[1:]) or '—'}", "sub"))
-    s.append(P("Indizeak: gaurko datua eta 3 eguneko iragarpena", "h"))
-    ancho_m = 39 * mm
-    filas, estilo = [cab("Gaurko datua")], [("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                                            ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 2)]
-    for ind in ("FWI", "Basugix", "ICONA"):
-        val, idxf, fmtf, _ = INDICES[ind]
-        fila = [P(f"<b>{ind}</b>", "cl")]
-        for f, datos in dias:
-            vals, etq = {}, {}
-            for n, x in datos.items():
-                v = val(x) if x else None
-                if v is not None and n != "GIPUZKOA":
-                    vals[n] = v; etq[n] = fmtf(v)
-            fila.append(mapa.continuo(ancho_m, vals, color_indice(ind), etq, letra=4.8))
-        fila += [""] * (5 - len(fila))
-        filas.append(con_hueco(fila))
-        filas.append(["", leyenda_niveles_compacta(ind, 164 * mm), "", "", "", "", ""])
-        r = len(filas) - 1
-        estilo += [("SPAN", (1, r), (6, r)), ("BOTTOMPADDING", (0, r), (-1, r), 8)]
-    estilo = separar(estilo, list(range(1, len(filas), 2)))
-    t = Table(filas, colWidths=[18 * mm, 41 * mm, 2 * mm, 2 * mm, 41 * mm, 41 * mm, 41 * mm])
-    t.setStyle(TableStyle(estilo))
-    s.append(t)
-    # DC eta ISI estazioz estazio: gaurko datua eta iragarpena
-    s.append(Spacer(1, 2))
-    gt = Table([[grafico_barras(dias, "dc", "DC — lehorte-kodea (Drought Code)", 91 * mm),
-                 grafico_barras(dias, "isi", "ISI — hasierako hedapen-indizea (Initial Spread Index)", 91 * mm)],
-                [leyenda_dias(dias, 184 * mm), ""]],
+    # ---------- hoja 1: Basugix, GBSI, DC eta ISI
+    s.append(Spacer(1, 18 * mm))
+    for nombre_ind, titulo in (("Basugix", "Basugix: sute-probabilitatea egun ertainarekiko"),
+                               ("GBSI", "GBSI: Gipuzkoako Baso Sute Indizea (0–16)")):
+        s.append(seccion(titulo)); s.append(Spacer(1, 3))
+        s.append(bloque_indice(dias, nombre_ind, mapa)); s.append(Spacer(1, 2))
+        s.append(leyenda_niveles_compacta(nombre_ind, 186 * mm)); s.append(Spacer(1, 5))
+    s.append(seccion("DC eta ISI: osagai nagusiak")); s.append(Spacer(1, 2))
+    gt = Table([[grafico_niveles(dias, "dc", "DC · lehorte-kodea (Drought Code)", 91 * mm, 300, 0, [0, 100, 200, 300]),
+                 grafico_niveles(dias, "isi", "ISI · hasierako hedapen-indizea (Initial Spread Index)", 91 * mm, 6, 1, [0, 2, 4, 6])]],
                colWidths=[93 * mm, 93 * mm])
     gt.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 2), ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                            ("SPAN", (0, 1), (1, 1)), ("TOPPADDING", (0, 1), (-1, 1), 0)]))
+                            ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
     s.append(gt)
-    s.append(Spacer(1, 2))
-    s.append(P("Metodologia: indizeak", "h"))
-    s += [Paragraph(x, est_m) for x in METODO_INDIZEAK]
+    s.append(Paragraph("Barra bakoitza egun bat da: " + " · ".join(f"{('0', '+1', '+2', '+3')[k]} = {ffecha(f)}" for k, (f, _) in enumerate(dias))
+                       + " (0 = gaurko datua, ertz iluna; gainerakoak, iragarpena).",
+                       ParagraphStyle("n2", fontName="DV", fontSize=6, leading=7.5, textColor=GRIS)))
 
-    # ---------- hoja 2: meteorología
+    # ---------- hoja 2: eguraldia eta metodologia
     s.append(PageBreak())
-    s.append(P("Eguraldia: eguzki-eguerdiko neurketa eta 3 eguneko iragarpena", "h"))
-    ancho_p = 32 * mm
+    s.append(Spacer(1, 4 * mm))
+    s.append(seccion("Eguraldia: eguzki-eguerdiko neurketa eta 3 eguneko iragarpena")); s.append(Spacer(1, 3))
+
+    def cab(primera_):
+        c = [""] + [P((f"<b>{primera_}</b>" if k == 0 else "<b>Iragarpena</b>") + "<br/>" + ffecha(f), "c") for k, (f, _) in enumerate(dias)]
+        return c[:2] + ["", ""] + c[2:]
+    con_hueco = lambda fila: fila[:2] + ["", ""] + fila[2:]
+    ancho_p = 31 * mm
     filas, estilo = [cab("Neurketa") + [""]], [("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
                                                ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
                                                ("LEFTPADDING", (0, 0), (0, -1), 1), ("RIGHTPADDING", (0, 0), (0, -1), 1)]
@@ -517,17 +537,22 @@ def generar(d, ruta, zonas_path="docs/data/zonas.geojson", contorno_path="docs/d
                 v = x[var]; vals[n] = v; etq[n] = fnum(v, 0 if var in ("H", "W") else 1)
                 if var == "W":
                     fl[n] = (x.get("dir"), sector8(x.get("dir")) in ("SE", "S", "SO") and v >= 3)
-            fila.append(mapa.continuo(ancho_p, vals, color_meteo(var), etq, flechas=fl if var == "W" else None, letra=4.6))
+            fila.append(mapa.continuo(ancho_p, vals, color_meteo(var), etq, flechas=fl if var == "W" else None, letra=4.4))
         fila += [""] * (5 - len(fila))
         fila = con_hueco(fila)
         fila.append(leyenda_tramos(var, ancho=22 * mm))
         filas.append(fila)
-    estilo = separar(estilo, list(range(1, len(filas))))
-    t = Table(filas, colWidths=[22 * mm, 34 * mm, 2 * mm, 2 * mm, 34 * mm, 34 * mm, 34 * mm, 24 * mm])
+    for r in [0] + list(range(1, len(filas))):
+        estilo += [("BACKGROUND", (1, r), (1, r), GRIS_HOY), ("LINEAFTER", (2, r), (2, r), 1.2, colors.HexColor("#8a969c"))]
+    estilo += [("LEFTPADDING", (1, 0), (-1, -1), 2), ("RIGHTPADDING", (1, 0), (-1, -1), 2)]
+    t = Table(filas, colWidths=[22 * mm, 33 * mm, 2 * mm, 2 * mm, 33 * mm, 33 * mm, 33 * mm, 24 * mm])
     t.setStyle(TableStyle(estilo))
-    s.append(t)
-    s.append(Spacer(1, 4))
-    s.append(P("Metodologia: eguraldia", "h"))
+    s.append(t); s.append(Spacer(1, 6))
+    s.append(seccion("Metodologia")); s.append(Spacer(1, 3))
+    s.append(Paragraph(METODO_BASUGIX, est_m)); s.append(leyenda_niveles_compacta("Basugix", 186 * mm)); s.append(Spacer(1, 3))
+    s.append(Paragraph(METODO_GBSI, est_m)); s.append(leyenda_niveles_compacta("GBSI", 186 * mm)); s.append(Spacer(1, 3))
+    s.append(Paragraph(METODO_GIPUZKOA, est_m))
+    s.append(Paragraph(METODO_DC_ISI, est_m))
     s += [Paragraph(x, est_m) for x in METODO_EGURALDIA]
-    doc.build(s, onFirstPage=pie, onLaterPages=pie)
+    doc.build(s, onFirstPage=primera, onLaterPages=resto)
     return ruta
