@@ -3301,19 +3301,19 @@ emitida,estacion,fecha,adelanto,fwi,min,max,clase,calculado,ifg,clase_ifg,icona
 2026-12-01,Zizurkil,2026-12-04,3,0.9,0.0,4.8,Muy bajo,0,0.9,Bajo,7
 2026-12-02,Altzola,2026-12-02,0,0.3,0.0,2.1,Muy bajo,1,0.56,Bajo,4
 2026-12-02,Altzola,2026-12-03,1,0.4,0.0,3.4,Muy bajo,0,0.62,Bajo,5
-2026-12-02,Altzola,2026-12-04,2,0.4,0.0,4.0,Muy bajo,0,0.4,Muy bajo,6
-2026-12-02,Altzola,2026-12-05,3,0.7,0.0,4.6,Muy bajo,0,0.76,Bajo,5
+2026-12-02,Altzola,2026-12-04,2,0.5,0.0,4.1,Muy bajo,0,0.41,Muy bajo,6
+2026-12-02,Altzola,2026-12-05,3,0.7,0.0,4.6,Muy bajo,0,0.77,Bajo,5
 2026-12-02,Arrasate,2026-12-02,0,0.7,0.0,2.6,Muy bajo,1,0.8,Bajo,7
 2026-12-02,Arrasate,2026-12-03,1,0.8,0.0,3.8,Muy bajo,0,0.52,Bajo,7
-2026-12-02,Arrasate,2026-12-04,2,1.4,0.1,5.0,Muy bajo,0,1.13,Moderado,8
+2026-12-02,Arrasate,2026-12-04,2,1.4,0.2,5.0,Muy bajo,0,1.15,Moderado,8
 2026-12-02,Arrasate,2026-12-05,3,0.5,0.0,4.3,Muy bajo,0,0.41,Muy bajo,5
 2026-12-02,Berastegi,2026-12-02,0,0.1,0.0,2.0,Muy bajo,1,0.48,Muy bajo,4
-2026-12-02,Berastegi,2026-12-03,1,0.2,0.0,3.2,Muy bajo,0,0.54,Bajo,4
-2026-12-02,Berastegi,2026-12-04,2,0.5,0.0,4.1,Muy bajo,0,0.42,Muy bajo,6
-2026-12-02,Berastegi,2026-12-05,3,0.4,0.0,4.3,Muy bajo,0,0.39,Muy bajo,5
+2026-12-02,Berastegi,2026-12-03,1,0.2,0.0,3.2,Muy bajo,0,0.53,Bajo,4
+2026-12-02,Berastegi,2026-12-04,2,0.4,0.0,4.1,Muy bajo,0,0.65,Bajo,6
+2026-12-02,Berastegi,2026-12-05,3,0.4,0.0,4.3,Muy bajo,0,0.38,Muy bajo,5
 2026-12-02,Bidania,2026-12-02,0,0.2,0.0,2.0,Muy bajo,1,0.52,Bajo,5
-2026-12-02,Bidania,2026-12-03,1,0.3,0.0,3.3,Muy bajo,0,0.57,Bajo,6
-2026-12-02,Bidania,2026-12-04,2,0.3,0.0,3.9,Muy bajo,0,0.35,Muy bajo,7
+2026-12-02,Bidania,2026-12-03,1,0.3,0.0,3.2,Muy bajo,0,0.56,Bajo,5
+2026-12-02,Bidania,2026-12-04,2,0.3,0.0,3.9,Muy bajo,0,0.35,Muy bajo,6
 2026-12-02,Bidania,2026-12-05,3,0.3,0.0,4.2,Muy bajo,0,0.36,Muy bajo,5
 2026-12-02,Gipuzkoa,2026-12-02,0,0.4,0.0,2.2,Muy bajo,1,0.6,Bajo,5
 2026-12-02,Gipuzkoa,2026-12-03,1,0.5,0.0,3.5,Muy bajo,0,0.5,Bajo,6
@@ -3324,7 +3324,7 @@ emitida,estacion,fecha,adelanto,fwi,min,max,clase,calculado,ifg,clase_ifg,icona
 2026-12-02,Miramon,2026-12-04,2,0.5,0.0,4.1,Muy bajo,0,0.42,Muy bajo,5
 2026-12-02,Miramon,2026-12-05,3,0.6,0.0,4.5,Muy bajo,0,0.46,Muy bajo,5
 2026-12-02,Mutriku,2026-12-02,0,0.5,0.0,2.4,Muy bajo,1,0.69,Bajo,4
-2026-12-02,Mutriku,2026-12-03,1,0.5,0.0,3.5,Muy bajo,0,0.43,Muy bajo,4
+2026-12-02,Mutriku,2026-12-03,1,0.5,0.0,3.5,Muy bajo,0,0.42,Muy bajo,4
 2026-12-02,Mutriku,2026-12-04,2,0.7,0.0,4.3,Muy bajo,0,0.47,Muy bajo,5
 2026-12-02,Mutriku,2026-12-05,3,0.9,0.0,4.8,Muy bajo,0,0.9,Bajo,5
 2026-12-02,Ordizia,2026-12-02,0,0.0,0.0,1.9,Muy bajo,1,0.27,Muy bajo,2
@@ -3332,18 +3332,18 @@ emitida,estacion,fecha,adelanto,fwi,min,max,clase,calculado,ifg,clase_ifg,icona
 2026-12-02,Ordizia,2026-12-04,2,0.3,0.0,3.9,Muy bajo,0,0.56,Bajo,6
 2026-12-02,Ordizia,2026-12-05,3,0.2,0.0,4.1,Muy bajo,0,0.34,Muy bajo,6
 2026-12-02,Pasaia,2026-12-02,0,0.9,0.0,2.8,Muy bajo,1,0.56,Bajo,7
-2026-12-02,Pasaia,2026-12-03,1,1.8,0.4,4.8,Muy bajo,0,0.85,Bajo,6
+2026-12-02,Pasaia,2026-12-03,1,1.8,0.3,4.7,Muy bajo,0,0.84,Bajo,6
 2026-12-02,Pasaia,2026-12-04,2,1.9,0.7,5.5,Muy bajo,0,0.88,Bajo,8
 2026-12-02,Pasaia,2026-12-05,3,1.4,0.0,5.3,Muy bajo,0,0.7,Bajo,7
 2026-12-02,Zarautz,2026-12-02,0,0.2,0.0,2.1,Muy bajo,1,0.33,Muy bajo,3
-2026-12-02,Zarautz,2026-12-03,1,0.4,0.0,3.3,Muy bajo,0,0.38,Muy bajo,5
-2026-12-02,Zarautz,2026-12-04,2,0.6,0.0,4.3,Muy bajo,0,0.46,Muy bajo,7
-2026-12-02,Zarautz,2026-12-05,3,0.9,0.0,4.8,Muy bajo,0,0.54,Bajo,6
+2026-12-02,Zarautz,2026-12-03,1,0.5,0.0,3.4,Muy bajo,0,0.41,Muy bajo,6
+2026-12-02,Zarautz,2026-12-04,2,0.6,0.0,4.3,Muy bajo,0,0.47,Muy bajo,7
+2026-12-02,Zarautz,2026-12-05,3,0.9,0.0,4.8,Muy bajo,0,0.55,Bajo,6
 2026-12-02,Zegama,2026-12-02,0,0.5,0.0,2.3,Muy bajo,1,0.66,Bajo,8
 2026-12-02,Zegama,2026-12-03,1,0.2,0.0,3.2,Muy bajo,0,0.34,Muy bajo,8
-2026-12-02,Zegama,2026-12-04,2,0.4,0.0,4.0,Muy bajo,0,0.37,Muy bajo,8
+2026-12-02,Zegama,2026-12-04,2,0.4,0.0,4.0,Muy bajo,0,0.38,Muy bajo,8
 2026-12-02,Zegama,2026-12-05,3,0.4,0.0,4.3,Muy bajo,0,0.39,Muy bajo,6
 2026-12-02,Zizurkil,2026-12-02,0,0.3,0.0,2.2,Muy bajo,1,0.6,Bajo,5
-2026-12-02,Zizurkil,2026-12-03,1,0.7,0.0,3.7,Muy bajo,0,0.79,Bajo,6
-2026-12-02,Zizurkil,2026-12-04,2,0.9,0.0,4.5,Muy bajo,0,0.89,Bajo,7
+2026-12-02,Zizurkil,2026-12-03,1,0.7,0.0,3.7,Muy bajo,0,0.8,Bajo,6
+2026-12-02,Zizurkil,2026-12-04,2,0.9,0.0,4.6,Muy bajo,0,0.9,Bajo,7
 2026-12-02,Zizurkil,2026-12-05,3,0.5,0.0,4.4,Muy bajo,0,0.67,Bajo,5
