@@ -3351,8 +3351,8 @@ emitida,estacion,fecha,adelanto,fwi,min,max,clase,calculado,ifg,clase_ifg,icona
 2026-12-03,Altzola,2026-12-04,1,0.6,0.0,3.5,Muy bajo,0,0.7,Bajo,5
 2026-12-03,Altzola,2026-12-05,2,0.7,0.0,4.3,Muy bajo,0,0.49,Muy bajo,6
 2026-12-03,Altzola,2026-12-06,3,0.2,0.0,4.1,Muy bajo,0,0.32,Muy bajo,2
-2026-12-03,Arrasate,2026-12-03,0,0.9,0.0,2.7,Muy bajo,1,0.87,Bajo,7
-2026-12-03,Arrasate,2026-12-04,1,1.7,0.3,4.7,Muy bajo,0,0.81,Bajo,8
+2026-12-03,Arrasate,2026-12-03,0,0.9,0.0,2.7,Muy bajo,1,0.88,Bajo,7
+2026-12-03,Arrasate,2026-12-04,1,1.7,0.2,4.6,Muy bajo,0,0.8,Bajo,8
 2026-12-03,Arrasate,2026-12-05,2,0.9,0.0,4.6,Muy bajo,0,0.56,Bajo,8
 2026-12-03,Arrasate,2026-12-06,3,0.9,0.0,4.8,Muy bajo,0,0.54,Bajo,7
 2026-12-03,Berastegi,2026-12-03,0,0.2,0.0,2.0,Muy bajo,1,0.52,Bajo,4
@@ -3375,7 +3375,7 @@ emitida,estacion,fecha,adelanto,fwi,min,max,clase,calculado,ifg,clase_ifg,icona
 2026-12-03,Mutriku,2026-12-04,1,0.7,0.0,3.6,Muy bajo,0,0.47,Muy bajo,5
 2026-12-03,Mutriku,2026-12-05,2,0.9,0.0,4.6,Muy bajo,0,0.56,Bajo,6
 2026-12-03,Mutriku,2026-12-06,3,0.2,0.0,4.1,Muy bajo,0,0.33,Muy bajo,2
-2026-12-03,Ordizia,2026-12-03,0,0.1,0.0,2.0,Muy bajo,1,0.31,Muy bajo,5
+2026-12-03,Ordizia,2026-12-03,0,0.2,0.0,2.0,Muy bajo,1,0.51,Bajo,5
 2026-12-03,Ordizia,2026-12-04,1,0.2,0.0,3.2,Muy bajo,0,0.33,Muy bajo,5
 2026-12-03,Ordizia,2026-12-05,2,0.3,0.0,3.9,Muy bajo,0,0.35,Muy bajo,6
 2026-12-03,Ordizia,2026-12-06,3,0.3,0.0,4.2,Muy bajo,0,0.36,Muy bajo,5
