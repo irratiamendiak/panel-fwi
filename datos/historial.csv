@@ -65782,6 +65782,7 @@ fecha,estacion,temperatura,humedad,viento,lluvia,direccion,origen
 2026-12-04,Bidania,9.0,69.2,6.6,0.1,160.0,
 2026-12-04,Berastegi,10.4,76.4,9.9,0.0,138.0,
 2026-12-04,Zegama,9.8,72.0,14.7,0.0,153.0,
+2026-12-04,Ordizia,11.5,68.1,3.3,0.1,360.0,lluvia:Bidania
 2026-12-04,Zizurkil,12.6,64.1,21.7,0.0,157.0,
 2026-12-04,Pasaia,12.7,60.9,9.7,0.0,75.0,
 2026-12-04,Zarautz,14.9,55.9,10.5,0.1,148.0,
