@@ -11,7 +11,7 @@ Los mapas se interpolan entre las estaciones y se recortan con el contorno de Gi
 Uso:  from informe_pdf import generar;  generar(datos_fwi_json, "GBSI_AAAA-MM-DD.pdf")
 """
 import json, math
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from reportlab.lib import colors
@@ -450,16 +450,275 @@ METODO_EGURALDIA = [
     "<b>Iragarpena.</b> Open-Meteo eredua (CC BY 4.0), egun bakoitzeko eguzki-eguerdirako, estazio bakoitzaren portaerarekin zuzendua. "
     "Gaurko estimazioan, dagoeneko neurtutako euria benetakoa da.",
     "<b>Mapak.</b> Estazioen arteko interpolazioa (distantziaren alderantzizkoa), Gipuzkoako mugarekin moztua. Haizea: geziek haizeak "
-    "nora jotzen duen adierazten dute (gorriz, hegoaldekoa). Joera orokorrak erakusten dituzte, ez haran bakoitzeko xehetasuna.",
+    "nora jotzen duen adierazten dute (gorriz, hegoaldekoa). Joera orokorrak erakusten dituzte, ez haran bakoitzeko xehetasuna. "
+    "<b>Euririk gabeko egunak eta hego haizea.</b> Jarraian, datuaren egunera arte (barne): euririk gabe = 24 orduko euria 1 mm baino gutxiago; "
+    "H = SE, S edo SO haizea, 3 km/h gutxienez. \"≥\" ikurra: datu-hutsunea. <b>Efemeridea.</b> EGIF erregistroko suteak urteko egun berean.",
 ]
 
 
-def generar(d, ruta, zonas_path="docs/data/zonas.geojson", contorno_path="docs/data/gipuzkoa.geojson"):
+# ---------------------------------------------------------------- rachas, iruzkina eta efemeridea
+from reportlab.platypus import Flowable
+EURI_MIN = 1.0   # mm: día "de lluvia" (igual que la web)
+DIAS_SEM = ["astelehena", "asteartea", "asteazkena", "osteguna", "ostirala", "larunbata", "igandea"]
+DIAS_SEM_LOK = ["astelehenean", "asteartean", "asteazkenean", "ostegunean", "ostiralean", "larunbatean", "igandean"]
+MES_GEN = ["urtarrilaren", "otsailaren", "martxoaren", "apirilaren", "maiatzaren", "ekainaren", "uztailaren",
+           "abuztuaren", "irailaren", "urriaren", "azaroaren", "abenduaren"]
+MAILA_TXT = ["oso baxua", "baxua", "ertaina", "handia", "oso handia", "muturrekoa"]
+
+
+def es_sur(x):
+    """Hego haizea: SE, S edo SO eta 3 km/h gutxienez (misma regla que la web)."""
+    return bool(x) and x.get("dir") is not None and x.get("W") is not None and x["W"] >= 3 and sector8(x["dir"]) in ("SE", "S", "SO")
+
+
+def rachas(d, hoy):
+    """{estación: (días sin lluvia, hueco?, días con viento sur, hueco?)} hasta el día `hoy` (incluido),
+    con el historial de fwi.json. Mismas reglas que diasSinLluvia() y diasVientoSur() de la web."""
+    res = {}
+    f0 = date.fromisoformat(hoy)
+    for e in d["estaciones"]:
+        if e.get("resumen"):
+            continue
+        por_fecha = {x["fecha"]: x for x in e.get("dias", [])}
+        u = por_fecha.get(hoy)
+        # días sin lluvia
+        sl = None
+        if u and u.get("R") is not None:
+            if u["R"] >= EURI_MIN:
+                sl = (0, False)
+            else:
+                n, hueco = 1, True
+                for k in range(1, 400):
+                    x = por_fecha.get((f0 - timedelta(days=k)).isoformat())
+                    if x is None or x.get("R") is None:
+                        hueco = True; break
+                    if x["R"] >= EURI_MIN:
+                        hueco = False; break
+                    n += 1
+                sl = (n, hueco)
+        # días seguidos con viento sur
+        su = None
+        if u and u.get("dir") is not None and u.get("W") is not None:
+            if not es_sur(u):
+                su = (0, False)
+            else:
+                n, hueco = 1, True
+                for k in range(1, 400):
+                    x = por_fecha.get((f0 - timedelta(days=k)).isoformat())
+                    if x is None or x.get("dir") is None or x.get("W") is None:
+                        hueco = True; break
+                    if not es_sur(x):
+                        hueco = False; break
+                    n += 1
+                su = (n, hueco)
+        res[nombre(e)] = (sl[0] if sl else None, sl[1] if sl else False, su[0] if su else None, su[1] if su else False)
+    return res
+
+
+def _ft(fich, tam):
+    for c in ("", "/usr/share/fonts/truetype/dejavu/", "/usr/share/fonts/dejavu/"):
+        try:
+            return ImageFont.truetype(c + fich, max(1, int(tam)))
+        except OSError:
+            continue
+    return ImageFont.load_default()
+
+
+def _col_racha(v):
+    return (228, 233, 236) if not v else (247, 227, 163) if v <= 2 else (242, 184, 92) if v <= 5 else (226, 96, 58)
+
+
+def mapa_rachas(self, ancho, datos, dpi=220):
+    """Silueta de Gipuzkoa con, en cada estación, dos contadores: días seguidos sin lluvia (sol) y con viento sur (H)."""
+    W = int(ancho / 72 * dpi); esc = W / ((self.x1 - self.x0) * self.kx); H = int((self.y1 - self.y0) * esc) + 1
+    P_ = lambda x, y: ((x - self.x0) * self.kx * esc, (self.y1 - y) * esc)
+    img = PILImage.new("RGBA", (W, H), (255, 255, 255, 0))
+    mask = PILImage.new("L", (W, H), 0); dm = ImageDraw.Draw(mask)
+    for f in (self.contorno or self.zonas)["features"]:
+        for r in self._anillos(f["geometry"]):
+            dm.polygon([P_(*p[:2]) for p in r], fill=255)
+    img.paste(PILImage.new("RGBA", (W, H), (236, 241, 244, 255)), (0, 0), mask)
+    borde = mask.filter(ImageFilter.FIND_EDGES).point(lambda v: 255 if v > 40 else 0)
+    img.paste(PILImage.new("RGBA", (W, H), (107, 122, 133, 255)), (0, 0), borde)
+    dr = ImageDraw.Draw(img); k = dpi / 72
+    fb = _ft("DejaVuSans-Bold.ttf", 5.6 * k); fn = _ft("DejaVuSans.ttf", 4.6 * k)
+    for f in self.zonas["features"]:
+        pr = f["properties"]
+        if pr.get("lat") is None or pr["estacion"] not in datos:
+            continue
+        sl, hs, su, hu = datos[pr["estacion"]]
+        x, y = P_(pr["lon"], pr["lat"]); dxl, dyl = DESPLAZA.get(pr["estacion"], (0, 0)); x += dxl * k; y -= dyl * k
+        chips = [("sol", sl, hs), ("H", su, hu)]
+        txts = [(("≥" if h else "") + (str(v) if v is not None else "–")) for _, v, h in chips]
+        ws = [max(9.5 * k, dr.textbbox((0, 0), t, font=fb)[2] + 7.5 * k) for t in txts]
+        bw = sum(ws) + 3 * k; bh = 9.5 * k; x0 = x - bw / 2; y0 = y - bh / 2
+        nm = pr["estacion"]; bn = dr.textbbox((0, 0), nm, font=fn)
+        dr.text((x - (bn[2] - bn[0]) / 2, y0 - (bn[3] - bn[1]) - 1.8 * k - bn[1]), nm, font=fn, fill=(60, 70, 78))
+        dr.rounded_rectangle([x0, y0, x0 + bw, y0 + bh], radius=2.2 * k, fill=(255, 255, 255, 235), outline=(150, 160, 168), width=1)
+        cx = x0 + 1.5 * k
+        for (tipo, v, h), t, w in zip(chips, txts, ws):
+            dr.rounded_rectangle([cx, y0 + 1.2 * k, cx + w, y0 + bh - 1.2 * k], radius=1.6 * k, fill=_col_racha(v))
+            if tipo == "sol":
+                sx, sy = cx + 3.0 * k, y0 + bh / 2
+                dr.ellipse([sx - 1.3 * k, sy - 1.3 * k, sx + 1.3 * k, sy + 1.3 * k], fill=(70, 60, 20))
+                for q in range(8):
+                    a = q * math.pi / 4
+                    dr.line([sx + 1.9 * k * math.cos(a), sy + 1.9 * k * math.sin(a), sx + 2.8 * k * math.cos(a), sy + 2.8 * k * math.sin(a)], fill=(70, 60, 20), width=max(1, int(0.55 * k)))
+            else:
+                bb = dr.textbbox((0, 0), "H", font=fb)
+                dr.text((cx + 1.2 * k - bb[0], y0 + bh / 2 - (bb[3] - bb[1]) / 2 - bb[1]), "H", font=fb, fill=(70, 40, 30))
+            bt = dr.textbbox((0, 0), t, font=fb)
+            dr.text((cx + w - 1.3 * k - (bt[2] - bt[0]) - bt[0], y0 + bh / 2 - (bt[3] - bt[1]) / 2 - bt[1]), t, font=fb, fill=(25, 35, 45))
+            cx += w
+    buf = io.BytesIO(); img.save(buf, "PNG"); buf.seek(0)
+    return RLImage(buf, width=ancho, height=ancho * H / W)
+
+
+Mapa.rachas = mapa_rachas
+
+
+def lista_eu(xs):
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " eta " + xs[-1]
+
+
+def comentario(dias, rch):
+    """Texto (HTML de ReportLab) del 'Eguneko iruzkina', generado por reglas a partir de los datos del día."""
+    f0, d0 = dias[0]
+    vb = lambda x: bgx(x) if x else None
+    g0 = d0.get("GIPUZKOA")
+    b0, i0 = vb(g0), (g0 or {}).get("icona")
+    est0 = {n: x for n, x in d0.items() if n != "GIPUZKOA" and x}
+    frases = []
+    # 1) hoy
+    if b0 is not None:
+        lv = idx_bgx(b0)
+        frases.append(f"<b>Gaur arriskua {MAILA_TXT[lv]} da</b> (Basugix {fnum(b0)} · GBSI {i0 if i0 is not None else '—'})")
+    # lluvia / sequía
+    rs = [x["R"] for x in est0.values() if x.get("R") is not None]
+    if rs:
+        con = sum(r >= EURI_MIN for r in rs)
+        sl = sorted(v[0] for n, v in rch.items() if v[0] is not None)
+        if con >= max(1, len(rs) // 2 + 1):
+            frases[-1:] = [frases[-1] + f": azken 24 orduetan euria egin du {con} estaziotan ({fnum(min(rs))}–{fnum(max(rs))} mm)"]
+        elif sl:
+            frases[-1:] = [frases[-1] + f": estazioek {sl[0]}–{sl[-1]} egun daramatzate euririk gabe (erdiko balioa {sl[len(sl) // 2]})"]
+    frases[-1] += "." if frases else ""
+    # 2) previsión: día de mayor Basugix en Gipuzkoa
+    fut = [(f, d) for f, d in dias[1:] if d.get("GIPUZKOA")]
+    if fut and b0 is not None:
+        pico_f, pico_d = max(fut, key=lambda t: vb(t[1]["GIPUZKOA"]) or 0)
+        bp, ip = vb(pico_d["GIPUZKOA"]), pico_d["GIPUZKOA"].get("icona")
+        wd = DIAS_SEM_LOK[date.fromisoformat(pico_f).weekday()]
+        llueve = [f for f, d in fut if any((x or {}).get("R") is not None and x["R"] >= EURI_MIN for n, x in d.items() if n != "GIPUZKOA")]
+        pre = "Euririk iragartzen ez denez, " if not llueve else ""
+        top = sorted(((vb(x), x.get("icona"), n) for n, x in pico_d.items() if n != "GIPUZKOA" and x and vb(x) is not None), reverse=True)[:3]
+        zon = lista_eu([f"{n} (Basugix {fnum(b)} · GBSI {i if i is not None else '—'})" for b, i, n in top])
+        if bp >= b0 + 3 or idx_bgx(bp) > idx_bgx(b0):
+            frases.append(f"{pre}arriskua igoko da: <b>{wd}</b> Basugix {fnum(bp)} ({MAILA_TXT[idx_bgx(bp)]}) eta GBSI {ip if ip is not None else '—'} Gipuzkoan; arriskutsuenak: {zon}.")
+        elif bp <= b0 - 3:
+            frases.append(f"Arriskua jaitsiko da (Basugix {fnum(bp)} {wd}); zonalderik arriskutsuenak: {zon}.")
+        else:
+            frases.append(f"Arriskua antzekoa izango da hurrengo egunetan (Basugix {fnum(min(vb(d['GIPUZKOA']) for _, d in fut))}–{fnum(bp)}); zonalderik arriskutsuenak {wd}: {zon}.")
+        if llueve:
+            frases[-1] += f" Euria iragartzen da {lista_eu([DIAS_SEM_LOK[date.fromisoformat(f).weekday()] for f in llueve])}."
+    # 3) viento sur
+    hoy_sur = sorted(n for n, v in rch.items() if v[2])
+    tx = "<b>Hego haizea</b> "
+    tx += f"gaur {len(hoy_sur)} estaziotan ({lista_eu(hoy_sur)})" if hoy_sur else "gaur ez dago estazioetan"
+    cuentas = [(sum(es_sur(x) for n, x in d.items() if n != "GIPUZKOA"), f) for f, d in dias[1:]]
+    if cuentas:
+        mx, fmx = max(cuentas)
+        tx += f"; {DIAS_SEM_LOK[date.fromisoformat(fmx).weekday()]} {mx} estaziotan izango da" if mx else "; hurrengo egunetan ez da espero"
+    frases.append(tx + " (sute-probabilitatea ×1,6 handitzen duen faktorea).")
+    lg = max(((v[2], v[3], n) for n, v in rch.items() if v[2] is not None), default=None)
+    if lg and lg[0] >= 3:
+        frases[-1] += f" Luzeena: {lg[2]} ({'≥' if lg[1] else ''}{lg[0]} egun jarraian)."
+    return " ".join(frases)
+
+
+def efemeride(inc, hoy):
+    """(titulo, filas, total_sutes, total_ha, periodo) con los incendios EGIF de ese mismo día del año."""
+    md = hoy[5:]
+    ls = [s for s in inc.get("suteak", []) if s["f"][5:] == md]
+    ls.sort(key=lambda s: -(s.get("ha") or 0))
+    f = date.fromisoformat(hoy)
+    tit = f"Efemeridea · {MES_GEN[f.month - 1]} {f.day}"
+    return tit, ls, len(ls), sum(s.get("ha") or 0 for s in ls), f"{inc.get('desde', '')}–{inc.get('hasta', '')}"
+
+
+def _ha(v):
+    return (f"{v:.2f}" if v < 1 else f"{v:.1f}").replace(".", ",") + " ha"
+
+
+class BloqueRacha(Flowable):
+    """Mapa de días sin lluvia / hego haizea (izquierda) + iruzkina eta efemeridea (derecha, bata bestearen azpian)."""
+    PH = 55.0
+
+    def __init__(self, ancho, mapa, rch, html, ef, dia):
+        super().__init__(); self.ancho = ancho; self.mapa = mapa; self.rch = rch; self.html = html; self.ef = ef; self.dia = dia
+
+    def wrap(self, aw, ah):
+        return self.ancho, self.PH * mm
+
+    def _t(self, x, ytop, s, font="DV", size=7, col=None, anchor="l"):
+        c = self.canv; c.setFont(font, size); c.setFillColor(col or TINTA)
+        {"l": c.drawString, "r": c.drawRightString, "c": c.drawCentredString}[anchor](x, (self.PH - ytop) * mm, s)
+
+    def _caja(self, x, ytop, w, h, titulo):
+        c = self.canv
+        c.setFillColor(SOFT); c.setStrokeColor(LINEA); c.setLineWidth(0.4)
+        c.roundRect(x, (self.PH - ytop - h) * mm, w, h * mm, 1.5 * mm, fill=1, stroke=1)
+        c.setFillColor(ACC); c.rect(x, (self.PH - ytop - h) * mm, 1.3 * mm, h * mm, fill=1, stroke=0)
+        self._t(x + 4.5 * mm, ytop + 5.2, titulo, "DVB", 8, NAVY)
+
+    def draw(self):
+        c = self.canv; PH = self.PH
+        MW = 54.0
+        img = self.mapa.rachas(MW * mm, self.rch)
+        if img.drawHeight > (PH - 12.5) * mm:               # silueta más alta que ancha: se reduce
+            img = self.mapa.rachas(MW * mm * (PH - 12.5) * mm / img.drawHeight, self.rch)
+        c.setFillColor(SOFT); c.setStrokeColor(LINEA); c.setLineWidth(0.4)
+        c.roundRect(0, 0, (MW + 1) * mm, PH * mm, 1.2 * mm, fill=1, stroke=1)
+        self._t(2.5 * mm, 4.8, "Euririk gabe eta hego haizea", "DVB", 6.6, NAVY)
+        for lab, col, dx in (("euririk gabe (egunak)", "#f2b85c", 2.5), ("hego haizea (H)", "#f7e3a3", 27)):
+            c.setFillColor(colors.HexColor(col)); c.roundRect(dx * mm, (PH - 10.2) * mm, 3.2 * mm, 2.6 * mm, 0.6 * mm, fill=1, stroke=0)
+            self._t((dx + 4.5) * mm, 9.8, lab, "DV", 5.2, NAVY)
+        img.drawOn(c, (MW - img.drawWidth / mm) / 2 * mm + 0.5 * mm, (PH - 11.5) * mm - img.drawHeight)
+        xr = (MW + 4) * mm; wr = self.ancho - xr; hc = 29.5
+        self._caja(xr, 0, wr, hc, f"Eguneko iruzkina · {ffecha(self.dia)}")
+        for tam in (6.6, 6.3, 6.0, 5.7, 5.4):                  # el texto se ajusta a la caja
+            p = Paragraph(self.html, ParagraphStyle("c", fontName="DV", fontSize=tam, leading=tam * 1.25, textColor=TINTA))
+            _, h = p.wrap(wr - 8 * mm, 1000)
+            if h <= (hc - 9.5) * mm:
+                break
+        p.drawOn(c, xr + 4.5 * mm, (PH - 8.2) * mm - h)
+        y2 = hc + 2; he = PH - y2
+        tit, filas, n, ha, per = self.ef
+        self._caja(xr, y2, wr, he, tit)
+        self._t(xr + wr - 3 * mm, y2 + 5.2, f"EGIF {per}", "DV", 5.6, GRIS, "r")
+        if not filas:
+            self._t(xr + 4.5 * mm, y2 + 12.5, "Ez da sutik erregistratu egun honetan.", "DV", 6.6, NAVY)
+            return
+        self._t(xr + 4.5 * mm, y2 + 9.4, f"Guztira {n} sute · {_ha(ha)}" + (f" (azalera handienak: {min(n, 3)})" if n > 3 else ""), "DVB", 5.8, ACC)
+        cx = [xr + 4.5 * mm, xr + 15.5 * mm, xr + wr - 40 * mm, xr + wr - 36 * mm]
+        c.setStrokeColor(LINEA); c.setLineWidth(0.4); c.line(xr + 4.5 * mm, (PH - y2 - 10.6) * mm, xr + wr - 3 * mm, (PH - y2 - 10.6) * mm)
+        for r, s in enumerate(filas[:3]):
+            yy = y2 + 14.2 + r * 3.7
+            self._t(cx[0], yy, s["f"][:4], "DVB", 6.2, NAVY)
+            self._t(cx[1], yy, (s.get("m") or "") + (f" ({s['p']})" if s.get("p") else ""), "DV", 6.2, NAVY)
+            self._t(cx[2], yy, _ha(s.get("ha") or 0), "DV", 6.2, NAVY, "r")
+            self._t(cx[3], yy, s.get("c") or "", "DV", 6.0, NAVY)
+
+
+def generar(d, ruta, zonas_path="docs/data/zonas.geojson", contorno_path="docs/data/gipuzkoa.geojson",
+            incendios_path="docs/data/incendios.json"):
     zonas = json.loads(Path(zonas_path).read_text(encoding="utf-8"))
     contorno = json.loads(Path(contorno_path).read_text(encoding="utf-8")) if Path(contorno_path).exists() else None
     mapa = Mapa(zonas, contorno)
     dias = dias_informe(d)
     hoy = dias[0][0]
+    inc = json.loads(Path(incendios_path).read_text(encoding="utf-8")) if Path(incendios_path).exists() else {"suteak": []}
+    rch = rachas(d, hoy)
     W_, H_ = A4
     doc = SimpleDocTemplate(str(ruta), pagesize=A4, leftMargin=12 * mm, rightMargin=12 * mm, topMargin=11 * mm, bottomMargin=12 * mm,
                             title=f"GBSI · Gipuzkoako baso sute indizeak · {hoy}", author="panel-fwi · Euskalmet, Open-Meteo")
@@ -493,7 +752,7 @@ def generar(d, ruta, zonas_path="docs/data/zonas.geojson", contorno_path="docs/d
         c.drawRightString(W_ - 12 * mm, H_ - 9 * mm, hoy)
         pie(c, doc_); c.restoreState()
 
-    est_m = ParagraphStyle("m", fontName="DV", fontSize=6.8, leading=8.8, textColor=TINTA, spaceAfter=2.5)
+    est_m = ParagraphStyle("m", fontName="DV", fontSize=6.5, leading=8.0, textColor=TINTA, spaceAfter=1.8)
     GRIS_HOY = colors.HexColor("#eef1f3")
     s = []
     # ---------- hoja 1: Basugix, GBSI, DC eta ISI
@@ -516,7 +775,7 @@ def generar(d, ruta, zonas_path="docs/data/zonas.geojson", contorno_path="docs/d
 
     # ---------- hoja 2: eguraldia eta metodologia
     s.append(PageBreak())
-    s.append(Spacer(1, 4 * mm))
+    s.append(Spacer(1, 2 * mm))
     s.append(seccion("Eguraldia: eguzki-eguerdiko neurketa eta 3 eguneko iragarpena")); s.append(Spacer(1, 3))
 
     def cab(primera_):
@@ -547,7 +806,8 @@ def generar(d, ruta, zonas_path="docs/data/zonas.geojson", contorno_path="docs/d
     estilo += [("LEFTPADDING", (1, 0), (-1, -1), 2), ("RIGHTPADDING", (1, 0), (-1, -1), 2)]
     t = Table(filas, colWidths=[22 * mm, 33 * mm, 2 * mm, 2 * mm, 33 * mm, 33 * mm, 33 * mm, 24 * mm])
     t.setStyle(TableStyle(estilo))
-    s.append(t); s.append(Spacer(1, 6))
+    s.append(t); s.append(Spacer(1, 5))
+    s.append(BloqueRacha(186 * mm, mapa, rch, comentario(dias, rch), efemeride(inc, hoy), hoy)); s.append(Spacer(1, 5))
     s.append(seccion("Metodologia")); s.append(Spacer(1, 3))
     s.append(Paragraph(METODO_BASUGIX, est_m)); s.append(leyenda_niveles_compacta("Basugix", 186 * mm)); s.append(Spacer(1, 3))
     s.append(Paragraph(METODO_GBSI, est_m)); s.append(leyenda_niveles_compacta("GBSI", 186 * mm)); s.append(Spacer(1, 3))
