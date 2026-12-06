@@ -697,7 +697,7 @@ class BloqueRacha(Flowable):
         self._caja(xr, y2, wr, he, tit)
         self._t(xr + wr - 3 * mm, y2 + 5.2, f"EGIF {per}", "DV", 5.6, GRIS, "r")
         if not filas:
-            self._t(xr + 4.5 * mm, y2 + 12.5, "Ez da sutik erregistratu egun honetan.", "DV", 6.6, NAVY)
+            self._t(xr + 4.5 * mm, y2 + 12.5, "Ez da suterik erregistratu egun honetan.", "DV", 6.6, NAVY)
             return
         self._t(xr + 4.5 * mm, y2 + 9.4, f"Guztira {n} sute · {_ha(ha)}" + (f" (azalera handienak: {min(n, 3)})" if n > 3 else ""), "DVB", 5.8, ACC)
         cx = [xr + 4.5 * mm, xr + 15.5 * mm, xr + wr - 40 * mm, xr + wr - 36 * mm]
