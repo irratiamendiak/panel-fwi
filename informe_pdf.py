@@ -710,8 +710,54 @@ class BloqueRacha(Flowable):
             self._t(cx[3], yy, s.get("c") or "", "DV", 6.0, NAVY)
 
 
+# ---------------------------------------------------------------- franja de avisos (automáticos, no oficiales)
+AV_COL = ["#3a9462", "#f2c744", "#ee8a2c", "#d83a2e"]
+AV_TXT = ["Berdea", "Abisu horia", "Alerta laranja", "Alarma gorria"]
+AV_FG = ["#ffffff", "#0f2a3d", "#0f2a3d", "#ffffff"]
+
+
+def _detalle_av(av, clave):
+    """Dos líneas con las estaciones que marcan el nivel máximo de lluvia o viento."""
+    filas = av.get(clave, [])
+    mx = max((f["nivel"] for f in filas), default=0)
+    if mx == 0:
+        return mx, ["Abisurik ez"]
+    top = [f for f in filas if f["nivel"] == mx]
+    if clave == "viento":
+        top.sort(key=lambda f: -(f.get("racha_hoy") or 0))
+        txt = [f"{f['nombre']} · {fnum(f['racha_hoy'], 0)} km/h" + (f" ({f['sector_hoy']})" if f.get('sector_hoy') else "") for f in top[:2]]
+    else:
+        top.sort(key=lambda f: -max(f.get("acum_24h") or 0, f.get("max_1h") or 0))
+        txt = [f"{f['nombre']} · " + (f"{fnum(f['acum_24h'], 0)} l/m² 24 orduan" if f["nivel_24h"] >= f["nivel_1h"] else f"{fnum(f['max_1h'], 0)} l/m² ordu 1ean") for f in top[:2]]
+    if len(top) > 2:
+        txt.append(f"+{len(top) - 2} estazio gehiago")
+    return mx, txt
+
+
+def franja_avisos(av, ancho=186 * mm):
+    """Banda de avisos (viento, lluvia, incendios) para la primera hoja. Incendios: sistema aún sin calibrar."""
+    cel = []
+    for etq, clave in (("Haizea", "viento"), ("Euria", "lluvia")):
+        mx, txt = _detalle_av(av, clave)
+        cel.append((etq, AV_TXT[mx], AV_COL[mx], AV_FG[mx], txt))
+    cel.append(("Sute-arriskua", "Garatzen", "#e4e9ec", "#5b6b78", ["Kalibrazioaren zain"]))
+    est_e = ParagraphStyle("ae", fontName="DV", fontSize=6, leading=7.2, textColor=GRIS)
+    datos = [[Paragraph(f'<font size="6.2" color="{fg}"><b>{e.upper()}</b></font><br/><font size="9" color="{fg}"><b>{t}</b></font><br/>'
+                        + "<br/>".join(f'<font size="6" color="{fg}">{x}</font>' for x in d), ParagraphStyle("av", fontName="DV", fontSize=9, leading=9.6, textColor=colors.HexColor(fg)))
+              for e, t, c_, fg, d in cel]]
+    t = Table(datos, colWidths=[ancho / 3] * 3)
+    est = [("VALIGN", (0, 0), (-1, -1), "TOP"), ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+           ("LEFTPADDING", (0, 0), (-1, -1), 6), ("LINEAFTER", (0, 0), (1, 0), 1.5, colors.white)]
+    for i, (_, _, c_, _, _) in enumerate(cel):
+        est.append(("BACKGROUND", (i, 0), (i, 0), colors.HexColor(c_)))
+    t.setStyle(TableStyle(est))
+    nota = Paragraph("<b>Abisu automatikoak</b>, Euskalmeten neurtutako datuekin kalkulatuak (haizea: haize bolada maximoa eta norabidea; euria: 1 eta 24 orduko metatua; "
+                     "Euskalmeten PE-005 mugak). <b>Ez dira ofizialak</b>: ofizialak Eusko Jaurlaritzak ematen ditu (euskalmet.euskadi.eus).", est_e)
+    return [t, Spacer(1, 1.5), nota]
+
+
 def generar(d, ruta, zonas_path="docs/data/zonas.geojson", contorno_path="docs/data/gipuzkoa.geojson",
-            incendios_path="docs/data/incendios.json"):
+            incendios_path="docs/data/incendios.json", avisos_path="docs/data/avisos.json"):
     zonas = json.loads(Path(zonas_path).read_text(encoding="utf-8"))
     contorno = json.loads(Path(contorno_path).read_text(encoding="utf-8")) if Path(contorno_path).exists() else None
     mapa = Mapa(zonas, contorno)
@@ -757,6 +803,12 @@ def generar(d, ruta, zonas_path="docs/data/zonas.geojson", contorno_path="docs/d
     s = []
     # ---------- hoja 1: Basugix, GBSI, DC eta ISI
     s.append(Spacer(1, 18 * mm))
+    try:
+        av_ = json.loads(Path(avisos_path).read_text(encoding="utf-8")) if Path(avisos_path).exists() else None
+    except ValueError:
+        av_ = None
+    if av_:
+        s += franja_avisos(av_); s.append(Spacer(1, 3 * mm))
     for nombre_ind, titulo in (("Basugix", "Basugix: sute-probabilitatea egun ertainarekiko"),
                                ("GBSI", "GBSI: Gipuzkoako Baso Sute Indizea (0–16)")):
         s.append(seccion(titulo)); s.append(Spacer(1, 3))

@@ -64,6 +64,8 @@ assert (ll["B"]["nivel_24h"], ll["B"]["nivel_1h"]) == (1, 0) and ll["F"]["nivel"
 assert ll["C1"]["nivel"] == 0 and ll["D"]["dudoso"] and ll["D"]["nivel"] == 0 and ll["E"]["dudoso"] and ll["E"]["nivel"] == 0
 assert (vi["B096"]["racha_hoy"], vi["B096"]["nivel_hoy"], vi["B096"]["nivel_ayer"], vi["B096"]["zona"]) == (105.0, 1, 3, "expuesta")
 assert av.zona_viento("C028", av.cargar(av.UMBRALES, None))[0] == "expuesta" and av.zona_viento("C023", av.cargar(av.UMBRALES, None))[0] == "no_expuesta"   # Zegama 520 m / Arrasate 318 m
+assert (vi["B096"]["dir_hoy"], vi["B096"]["sector_hoy"]) == (200, "H")                  # dirección del tramo de la racha máxima
+assert [av.sector(x) for x in (0, 22, 23, 90, 135, 180, 225, 270, 315, 337, 359)] == ["I", "I", "IE", "E", "HE", "H", "HM", "M", "IM", "IM", "I"]
 assert vi["B096"]["hora_hoy"] == "08:10"       # 07 UTC + 10 min = 08:10 local
 assert vi["W2"]["nivel_hoy"] == 3 and vi["W3"]["nivel_hoy"] == 1 and vi["W4"]["nivel_hoy"] == 0 and vi["W5"]["dudoso"] and vi["W5"]["nivel_hoy"] == 0
 # límites del PE-005: [60-80) amarillo, [80-120) naranja, >=120 rojo
