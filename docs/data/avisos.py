@@ -24,8 +24,9 @@ UMBRALES = Path("docs/data/umbrales_avisos.json")
 RED_LLUVIA_ESTADO = Path("datos/lluvia_red.json")      # {"dias": {fecha: {cod: {hora: [6 lecturas de 10 min en mm]}}}}
 RED_LLUVIA_WEB = Path("docs/data/lluvia_red.json")     # nombres y coordenadas de los pluviómetros
 RED_VIENTO_WEB = Path("docs/data/viento_red.json")     # nombres y coordenadas de los anemómetros
-RACHAS = Path("datos/racha_max.json")                  # {fecha: {cod: [racha km/h, "HH:MM"]}}
+RACHAS = Path("datos/racha_max.json")                  # {fecha: {cod: [racha km/h, "HH:MM", dirección en grados]}}
 SALIDA = Path("docs/data/avisos.json")
+SECTORES = ["I", "IE", "E", "HE", "H", "HM", "M", "IM"]     # ipar, ipar-ekialde, ekialde, hego-ekialde, hego, hego-mendebalde, mendebalde, ipar-mendebalde
 NIVELES = ["verde", "amarillo", "naranja", "rojo"]
 NIVELES_EU = ["berdea", "horia", "laranja", "gorria"]
 
@@ -35,6 +36,11 @@ def cargar(ruta, defecto):
         return json.loads(Path(ruta).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return defecto
+
+
+def sector(grados):
+    """Sector de 45° de donde sopla el viento (I, IE, E, HE, H, HM, M, IM) o None."""
+    return None if grados is None else SECTORES[int((grados + 22.5) // 45) % 8]
 
 
 def nivel(v, limites):
@@ -53,13 +59,15 @@ def registrar_rachas(guardado, ahora=None, ruta=RACHAS):
         except ValueError:
             continue
         for cod, reg in porcod.items():
+            dirs = (reg or {}).get("d") or []
             for i, z in enumerate((reg or {}).get("r") or []):
                 if z is None:
                     continue
                 t = (h0 + timedelta(minutes=10 * i)).astimezone(ZONA)
                 dia = est.setdefault(t.date().isoformat(), {})
                 if cod not in dia or z > dia[cod][0]:
-                    dia[cod] = [round(float(z), 1), t.strftime("%H:%M")]
+                    g = dirs[i] if i < len(dirs) else None                    # dirección media de ese mismo tramo de 10 min
+                    dia[cod] = [round(float(z), 1), t.strftime("%H:%M"), (int(round(g)) % 360) if g is not None else None]
     for k in sorted(est)[:-7]:
         del est[k]
     Path(ruta).parent.mkdir(parents=True, exist_ok=True)
@@ -91,7 +99,9 @@ def avisos_viento(rachas, hoy, estaciones, cfg):
             continue
         f = {"cod": cod, "nombre": e["nombre"], "lat": e["lat"], "lon": e["lon"], "zona": zona, "altitud": alt,
              "racha_hoy": rh[0] if rh else None, "hora_hoy": rh[1] if rh else None,
-             "racha_ayer": ra[0] if ra else None, "hora_ayer": ra[1] if ra else None}
+             "dir_hoy": rh[2] if rh and len(rh) > 2 else None, "sector_hoy": sector(rh[2]) if rh and len(rh) > 2 else None,
+             "racha_ayer": ra[0] if ra else None, "hora_ayer": ra[1] if ra else None,
+             "dir_ayer": ra[2] if ra and len(ra) > 2 else None, "sector_ayer": sector(ra[2]) if ra and len(ra) > 2 else None}
         f["dudoso"] = any(x is not None and x > tope for x in (f["racha_hoy"], f["racha_ayer"]))
         f["nivel_hoy"] = 0 if f["dudoso"] else nivel(f["racha_hoy"], lim[zona])
         f["nivel_ayer"] = 0 if f["dudoso"] else nivel(f["racha_ayer"], lim[zona])
