@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "fuente": "Euskalmet / DAEM, procedimiento PE-005 V-14 (16/12/2025), sección 2.2",
+  "nota": "Umbrales de inicio de cada nivel (amarillo, naranja, rojo). Los intervalos del procedimiento son [a-b): el valor igual al límite pertenece al nivel superior.",
+  "lluvia": {
+    "acum_24h_lm2": [
+      60,
+      80,
+      120
+    ],
+    "acum_1h_lm2": [
+      15,
+      30,
+      60
+    ]
+  },
+  "viento": {
+    "racha_max_kmh": {
+      "expuesta": [
+        100,
+        120,
+        140
+      ],
+      "no_expuesta": [
+        80,
+        100,
+        120
+      ]
+    },
+    "criterio_expuesta": {
+      "descripcion": "Zona expuesta = costa o montaña con altitud superior a altitud_min_m; el resto, no expuesta. zona_por_estacion fuerza un valor concreto.",
+      "altitud_min_m": 500,
+      "costeras": [
+        "B096",
+        "C064",
+        "C086"
+      ],
+      "altitudes_m": {
+        "B096": 0,
+        "C017": 113,
+        "C023": 318,
+        "C026": 379,
+        "C028": 520,
+        "C029": 115,
+        "C043": 153,
+        "C058": 592,
+        "C064": 10
+      },
+      "pendiente_altitud": [
+        "C0EC",
+        "C0F0"
+      ]
+    },
+    "zona_por_estacion": {},
+    "zona_por_defecto": "no_expuesta"
+  },
+  "calidad": {
+    "lluvia_10min_max_mm": 40,
+    "lluvia_1h_max_mm": 100,
+    "lluvia_24h_max_mm": 400,
+    "lluvia_24h_vecinas": 4,
+    "lluvia_24h_min_mm": 30,
+    "lluvia_24h_frac_vecinas": 0.2,
+    "racha_max_kmh": 200
+  }
+}

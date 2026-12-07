@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+"""
+Avisos automáticos (NO OFICIALES) de lluvia y viento a partir de las redes de Euskalmet que ya descarga actualizar_fwi.py.
+
+Los umbrales son los del procedimiento PE-005 (V-14, 16/12/2025) de Euskalmet / DAEM y están en
+docs/data/umbrales_avisos.json:
+  lluvia: acumulado en 24 h y en 1 h (l/m²)       viento: racha máxima (km/h), zona expuesta o no expuesta
+Nivel 0 = verde, 1 = amarillo (aviso), 2 = naranja (alerta), 3 = rojo (alarma).
+
+Fase 1: solo datos medidos.
+  - lluvia: se calcula con las lecturas de 10 minutos de datos/lluvia_red.json (hoy y ayer): máximo de 1 h seguida
+    y acumulado de las últimas 24 h hasta la última lectura publicada.
+  - viento: las lecturas de 10 minutos solo se guardan unas horas, así que registrar_rachas() anota cada vez la racha
+    máxima de cada día y estación en datos/racha_max.json.
+Salida: docs/data/avisos.json (para la web, el informe y las notificaciones).
+"""
+import json
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+ZONA = ZoneInfo("Europe/Madrid")
+UMBRALES = Path("docs/data/umbrales_avisos.json")
+RED_LLUVIA_ESTADO = Path("datos/lluvia_red.json")      # {"dias": {fecha: {cod: {hora: [6 lecturas de 10 min en mm]}}}}
+RED_LLUVIA_WEB = Path("docs/data/lluvia_red.json")     # nombres y coordenadas de los pluviómetros
+RED_VIENTO_WEB = Path("docs/data/viento_red.json")     # nombres y coordenadas de los anemómetros
+RACHAS = Path("datos/racha_max.json")                  # {fecha: {cod: [racha km/h, "HH:MM"]}}
+SALIDA = Path("docs/data/avisos.json")
+NIVELES = ["verde", "amarillo", "naranja", "rojo"]
+NIVELES_EU = ["berdea", "horia", "laranja", "gorria"]
+
+
+def cargar(ruta, defecto):
+    try:
+        return json.loads(Path(ruta).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return defecto
+
+
+def nivel(v, limites):
+    """0-3 según [amarillo, naranja, rojo]; el valor igual al límite cuenta en el nivel superior ([a-b) del PE-005)."""
+    return 0 if v is None else sum(v >= x for x in limites)
+
+
+# ---------------------------------------------------------------- viento: racha máxima diaria
+def registrar_rachas(guardado, ahora=None, ruta=RACHAS):
+    """Anota la racha máxima de cada día local y estación a partir de las horas UTC de la red de anemómetros
+    ({'2026-12-05T10': {cod: {'v': [...], 'd': [...], 'r': [6 rachas km/h]}}}). Guarda 7 días."""
+    est = cargar(ruta, {})
+    for clave, porcod in guardado.items():
+        try:
+            h0 = datetime.strptime(clave, "%Y-%m-%dT%H").replace(tzinfo=timezone.utc)
+        except ValueError:
+            continue
+        for cod, reg in porcod.items():
+            for i, z in enumerate((reg or {}).get("r") or []):
+                if z is None:
+                    continue
+                t = (h0 + timedelta(minutes=10 * i)).astimezone(ZONA)
+                dia = est.setdefault(t.date().isoformat(), {})
+                if cod not in dia or z > dia[cod][0]:
+                    dia[cod] = [round(float(z), 1), t.strftime("%H:%M")]
+    for k in sorted(est)[:-7]:
+        del est[k]
+    Path(ruta).parent.mkdir(parents=True, exist_ok=True)
+    Path(ruta).write_text(json.dumps(est, separators=(",", ":"), sort_keys=True), encoding="utf-8")
+    return est
+
+
+def zona_viento(cod, cfg):
+    """('expuesta' | 'no_expuesta', altitud o None): costa o montaña por encima de la altitud mínima del criterio.
+    Una estación sin altitud conocida y que no es costera se trata como no expuesta (ver pendiente_altitud)."""
+    v = cfg["viento"]; cr = v.get("criterio_expuesta", {})
+    alt = (cr.get("altitudes_m") or {}).get(cod)
+    if cod in v.get("zona_por_estacion", {}):
+        return v["zona_por_estacion"][cod], alt
+    if cod in (cr.get("costeras") or []) or (alt is not None and alt > cr.get("altitud_min_m", 500)):
+        return "expuesta", alt
+    return v.get("zona_por_defecto", "no_expuesta"), alt
+
+
+def avisos_viento(rachas, hoy, estaciones, cfg):
+    lim = cfg["viento"]["racha_max_kmh"]; zdef = cfg["viento"]["zona_por_defecto"]
+    tope = cfg["calidad"]["racha_max_kmh"]
+    ayer = (hoy - timedelta(days=1)).isoformat(); hoy = hoy.isoformat()
+    filas = []
+    for e in estaciones:
+        cod = e["cod"]; zona, alt = zona_viento(cod, cfg)
+        rh = (rachas.get(hoy) or {}).get(cod); ra = (rachas.get(ayer) or {}).get(cod)
+        if rh is None and ra is None:
+            continue
+        f = {"cod": cod, "nombre": e["nombre"], "lat": e["lat"], "lon": e["lon"], "zona": zona, "altitud": alt,
+             "racha_hoy": rh[0] if rh else None, "hora_hoy": rh[1] if rh else None,
+             "racha_ayer": ra[0] if ra else None, "hora_ayer": ra[1] if ra else None}
+        f["dudoso"] = any(x is not None and x > tope for x in (f["racha_hoy"], f["racha_ayer"]))
+        f["nivel_hoy"] = 0 if f["dudoso"] else nivel(f["racha_hoy"], lim[zona])
+        f["nivel_ayer"] = 0 if f["dudoso"] else nivel(f["racha_ayer"], lim[zona])
+        f["nivel"] = f["nivel_hoy"]
+        filas.append(f)
+    return filas
+
+
+# ---------------------------------------------------------------- lluvia: 1 h y 24 h a partir de lecturas de 10 minutos
+def serie_lluvia(dias, cod, hasta):
+    """[(inicio, mm|None)] de ayer y hoy, en orden, solo lecturas ya publicadas (inicio + 10 min <= hasta)."""
+    out = []
+    for dia in sorted(dias):
+        base = datetime.combine(datetime.fromisoformat(dia).date(), datetime.min.time())
+        horas = dias[dia].get(cod, {})
+        for h in range(24):
+            lect = horas.get(str(h)) or [None] * 6
+            for k in range(6):
+                t = base + timedelta(hours=h, minutes=10 * k)
+                if t + timedelta(minutes=10) <= hasta:
+                    out.append((t, lect[k] if k < len(lect) else None))
+    return out
+
+
+def lluvia_estacion(serie, q):
+    """(acumulado 24 h, máximo de 1 h seguida, hora del máximo, lecturas) sobre las últimas 24 h (144 lecturas)."""
+    ult = serie[-144:]
+    vs = [v for _, v in ult]
+    n = sum(v is not None for v in vs)
+    acum = round(sum(v for v in vs if v is not None), 1) if n >= 0.8 * 144 else None
+    mx, cuando = None, None
+    for i in range(len(vs) - 5):
+        w = vs[i:i + 6]
+        if all(x is not None for x in w):
+            s = sum(w)
+            if mx is None or s > mx:
+                mx, cuando = s, ult[i + 5][0] + timedelta(minutes=10)
+    mx1 = max((v for v in vs if v is not None), default=None)
+    return acum, (round(mx, 1) if mx is not None else None), cuando, n, mx1
+
+
+def avisos_lluvia(dias, estaciones, ahora, cfg, qc=None):
+    lim24 = cfg["lluvia"]["acum_24h_lm2"]; lim1 = cfg["lluvia"]["acum_1h_lm2"]; q = cfg["calidad"]
+    hasta = ahora.replace(tzinfo=None) - timedelta(minutes=10)
+    filas = []
+    for e in estaciones:
+        serie = serie_lluvia(dias, e["cod"], hasta)
+        if not serie:
+            continue
+        acum, mx1h, cuando, n, mx10 = lluvia_estacion(serie, q)
+        if acum is None and mx1h is None:
+            continue
+        f = {"cod": e["cod"], "nombre": e["nombre"], "lat": e["lat"], "lon": e["lon"], "acum_24h": acum, "max_1h": mx1h,
+             "hora_max_1h": cuando.strftime("%H:%M") if cuando else None, "lecturas_24h": n}
+        # plausibilidad: lecturas imposibles (sensor averiado) no generan aviso
+        f["dudoso"] = bool((mx10 is not None and mx10 > q["lluvia_10min_max_mm"]) or (mx1h is not None and mx1h > q["lluvia_1h_max_mm"])
+                           or (acum is not None and acum > q["lluvia_24h_max_mm"]))
+        f["nivel_24h"], f["nivel_1h"] = nivel(acum, lim24), nivel(mx1h, lim1)
+        filas.append(f)
+    # coherencia espacial del acumulado de 24 h (la lluvia persistente es extensa): un valor alto sin vecinas
+    # con lluvia parecida se marca como dudoso y no genera aviso
+    for f in filas:
+        if f["acum_24h"] is None or f["acum_24h"] < q["lluvia_24h_min_mm"] or f["dudoso"]:
+            continue
+        veci = sorted(((g["lat"] - f["lat"]) ** 2 + ((g["lon"] - f["lon"]) * 0.73) ** 2, g["acum_24h"])
+                      for g in filas if g is not f and g["acum_24h"] is not None and not g["dudoso"])[:q["lluvia_24h_vecinas"]]
+        if len(veci) >= 3:
+            ws = sorted(w for _, w in veci)
+            med = (ws[len(ws) // 2] + ws[(len(ws) - 1) // 2]) / 2
+            if med <= q["lluvia_24h_frac_vecinas"] * f["acum_24h"]:
+                f["dudoso"] = True
+    for f in filas:
+        if f["dudoso"]:
+            f["nivel_24h"] = f["nivel_1h"] = 0
+        f["nivel"] = max(f["nivel_24h"], f["nivel_1h"])
+    return filas
+
+
+def resumen(filas, campo="nivel"):
+    mx = max((f[campo] for f in filas), default=0)
+    return {"nivel": mx, "nombre": NIVELES[mx], "estaciones": [f["nombre"] for f in filas if f[campo] == mx and mx > 0],
+            "n": [sum(f[campo] == k for f in filas) for k in (1, 2, 3)]}
+
+
+def actualizar(ahora, ruta_salida=SALIDA, cfg=None):
+    """Calcula los avisos medidos de lluvia y viento y escribe docs/data/avisos.json. `ahora` con zona horaria."""
+    cfg = cfg or cargar(UMBRALES, None)
+    if cfg is None:
+        raise FileNotFoundError(f"falta {UMBRALES}")
+    ahora = ahora.astimezone(ZONA)
+    est_ll = cargar(RED_LLUVIA_ESTADO, {}).get("dias", {})
+    web_ll = cargar(RED_LLUVIA_WEB, {}).get("estaciones", [])
+    web_v = cargar(RED_VIENTO_WEB, {}).get("estaciones", [])
+    ll = avisos_lluvia(est_ll, [{k: e[k] for k in ("cod", "nombre", "lat", "lon")} for e in web_ll], ahora.replace(tzinfo=None), cfg)
+    vi = avisos_viento(cargar(RACHAS, {}), ahora.date(), [{k: e[k] for k in ("cod", "nombre", "lat", "lon")} for e in web_v], cfg)
+    rl, rv = resumen(ll), resumen(vi)
+    out = {"actualizado": ahora.isoformat(timespec="minutes"), "oficial": False, "version": 1,
+           "fuente_umbrales": cfg["fuente"], "niveles": NIVELES, "niveles_eu": NIVELES_EU,
+           "resumen": {"lluvia": rl, "viento": rv, "nivel": max(rl["nivel"], rv["nivel"])},
+           "lluvia": ll, "viento": vi,
+           "aviso": "Avisos automáticos calculados con datos medidos de Euskalmet. No son avisos oficiales: los oficiales los emite el Gobierno Vasco (euskalmet.euskadi.eus)."}
+    Path(ruta_salida).parent.mkdir(parents=True, exist_ok=True)
+    Path(ruta_salida).write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"Avisos medidos: lluvia {rl['nombre']} ({len(ll)} pluviómetros), viento {rv['nombre']} ({len(vi)} anemómetros).")
+    return out
+
+
+if __name__ == "__main__":
+    actualizar(datetime.now(ZONA))
