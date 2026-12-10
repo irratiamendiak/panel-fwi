@@ -71,4 +71,30 @@ assert vi["W2"]["nivel_hoy"] == 3 and vi["W3"]["nivel_hoy"] == 1 and vi["W4"]["n
 # límites del PE-005: [60-80) amarillo, [80-120) naranja, >=120 rojo
 assert [av.nivel(x, [60, 80, 120]) for x in (59.9, 60, 79.9, 80, 119.9, 120)] == [0, 1, 1, 2, 2, 3]
 assert av.nivel(None, [1, 2, 3]) == 0
+
+# ---------- incendios (Basugix por zona): umbrales 50-60-65, histéresis de 5 puntos y previsión «probable» desde 2 días
+import math
+def ifg(b): return 2 ** ((b - 20) / 10)
+def est(nombre, hoy_b, prev_b, calentando=False):
+    return {"nombre": nombre, "codigo": "X", "resumen": False,
+            "dias": [{"fecha": "2026-12-06", "ifg": ifg(hoy_b), "calentando": calentando}],
+            "prevision": [{"fecha": f"2026-12-0{7 + i}", "ifg": ifg(b)} for i, b in enumerate(prev_b)]}
+fwi = {"estaciones": [{"nombre": "Gipuzkoa", "resumen": True, "dias": [{"fecha": "2026-12-06", "ifg": 1}], "prevision": []},
+                      est("A", 52, [47, 44, 66]),     # hoy amarillo; mañana 47 se mantiene (>=45); pasado 44 baja; en 3 días rojo (probable)
+                      est("B", 46, [46, 61, 49]),     # hoy 46: sigue amarillo solo si ayer lo estaba
+                      est("C", 49, [49, 49, 49]),
+                      est("D", 70, [], calentando=True)]}
+cfg = av.cargar(av.UMBRALES, None)
+out_f, st = av.avisos_fuego(fwi, cfg, {"fecha": "2026-12-05", "niveles": {"A": 0, "B": 1}}, {})
+zf = {z["nombre"]: z for z in out_f["zonas"]}
+assert [zf[x]["nivel"] for x in "ABC"] == [1, 1, 0] and zf["D"]["nivel"] is None            # B se mantiene por histéresis; D en calentamiento: sin aviso
+assert [p["nivel"] for p in zf["A"]["prevision"]] == [1, 0, 3]
+assert [p["probable"] for p in zf["A"]["prevision"]] == [False, True, True]                  # «probable» desde 2 días de adelanto
+assert [p["nivel"] for p in zf["B"]["prevision"]] == [1, 2, 1]                               # 46 mantiene 1; 61 -> naranja; 49 baja a amarillo (>=45 desde naranja no, >=55: no)
+assert out_f["resumen"]["nivel"] == 1 and out_f["resumen"]["zonas"] == ["A", "B"] and out_f["resumen"]["prevision"][2]["nivel"] == 3
+assert st == {"fecha": "2026-12-06", "previo": {"A": 0, "B": 1}, "niveles": {"A": 1, "B": 1, "C": 0}}
+# repetir en el mismo día no cambia el resultado (la histéresis parte de «ayer»)
+out_f2, st2 = av.avisos_fuego(fwi, cfg, st, {})
+assert [z["nivel"] for z in out_f2["zonas"]] == [z["nivel"] for z in out_f["zonas"]] and st2 == st
+print("pruebas de incendios ok")
 print("todas las pruebas ok")
