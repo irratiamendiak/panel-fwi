@@ -35,6 +35,10 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import euskalmet_fwi_datos as ew
+try:
+    import avisos as av            # avisos automáticos de lluvia y viento (fase 1); si el módulo falta, no se calculan
+except ImportError:
+    av = None
 import icona as ico          # índice sintético de peligro del ICONA (peligro meteorológico diario)
 
 try:
@@ -1470,6 +1474,11 @@ def actualizar_red_viento(alm, ahora, limite=None):
             guardado.setdefault(clave_h(h), {})[cod] = {"v": v, "d": d, "r": r}
         if reprobar and not sens.get("racha_ok"):
             sens["racha_probada"] = hoy_iso            # no se vuelve a probar hasta mañana
+    if av is not None:
+        try:
+            av.registrar_rachas(guardado, ahora)        # racha máxima de cada día y estación (datos/racha_max.json)
+        except Exception as e:
+            print("No se han podido registrar las rachas máximas:", type(e).__name__, e)
     VIENTO_ESTADO.parent.mkdir(parents=True, exist_ok=True)
     VIENTO_ESTADO.write_text(json.dumps({"horas": guardado}, separators=(",", ":")), encoding="utf-8")
     VIENTO_SENSORES.write_text(json.dumps(sensores_viento, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -1689,6 +1698,13 @@ def main() -> int:
         print("No se ha podido actualizar la red de anemómetros:", type(e).__name__, e)
     previsor = None if a.sin_prevision else crear_previsor(alm, sensores, hora)
     escribir(datos, (a.ffmc, a.dmc, a.dc), hora, ahora, a.dias_json, previsor)
+    # avisos automáticos de lluvia, viento e incendios (no oficiales): después de escribir fwi.json, que usan los de incendios;
+    # si fallan, no impiden nada más
+    if av is not None:
+        try:
+            av.actualizar(ahora)
+        except Exception as e:
+            print("No se han podido calcular los avisos:", type(e).__name__, e)
     print(f"\nListo: {nuevas} filas nuevas, {cli.llamadas} llamadas a la API. "
           f"Escrito {SALIDA} y {HISTORIAL}.")
     return 0
