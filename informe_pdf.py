@@ -740,7 +740,19 @@ def franja_avisos(av, ancho=186 * mm):
     for etq, clave in (("Haizea", "viento"), ("Euria", "lluvia")):
         mx, txt = _detalle_av(av, clave)
         cel.append((etq, AV_TXT[mx], AV_COL[mx], AV_FG[mx], txt))
-    cel.append(("Sute-arriskua", "Garatzen", "#e4e9ec", "#5b6b78", ["Kalibrazioaren zain"]))
+    fu = av.get("fuego")
+    if fu:
+        r = fu["resumen"]; mx = r["nivel"]
+        txt = ([", ".join(r["zonas"][:3]) + (f" +{len(r['zonas']) - 3}" if len(r["zonas"]) > 3 else "")] if mx else ["Abisurik ez"])
+        pv = max(r.get("prevision", []), key=lambda p: (p["nivel"], -p["adelanto"]), default=None)      # el nivel más alto previsto (el más próximo si empatan)
+        pv = pv if pv and pv["nivel"] > mx else None
+        if pv:
+            txt.append(f"{ffecha(pv['fecha'])}: {AV_TXT[pv['nivel']]}" + (" (probablea)" if pv.get("probable") else ""))
+        if fu.get("provisional"):
+            txt.append("Behin-behineko kalibrazioa")
+        cel.append(("Sute-arriskua", AV_TXT[mx], AV_COL[mx], AV_FG[mx], txt))
+    else:
+        cel.append(("Sute-arriskua", "Garatzen", "#e4e9ec", "#5b6b78", ["Kalibrazioaren zain"]))
     est_e = ParagraphStyle("ae", fontName="DV", fontSize=6, leading=7.2, textColor=GRIS)
     datos = [[Paragraph(f'<font size="6.2" color="{fg}"><b>{e.upper()}</b></font><br/><font size="9" color="{fg}"><b>{t}</b></font><br/>'
                         + "<br/>".join(f'<font size="6" color="{fg}">{x}</font>' for x in d), ParagraphStyle("av", fontName="DV", fontSize=9, leading=9.6, textColor=colors.HexColor(fg)))
@@ -752,7 +764,7 @@ def franja_avisos(av, ancho=186 * mm):
         est.append(("BACKGROUND", (i, 0), (i, 0), colors.HexColor(c_)))
     t.setStyle(TableStyle(est))
     nota = Paragraph("<b>Abisu automatikoak</b>, Euskalmeten neurtutako datuekin kalkulatuak (haizea: haize bolada maximoa eta norabidea; euria: 1 eta 24 orduko metatua; "
-                     "Euskalmeten PE-005 mugak). <b>Ez dira ofizialak</b>: ofizialak Eusko Jaurlaritzak ematen ditu (euskalmet.euskadi.eus).", est_e)
+                     "Euskalmeten PE-005 mugak; sute-arriskua: Basugix indizea, EGIF 2010-2025 kalibrazioarekin). <b>Ez dira ofizialak</b>: ofizialak Eusko Jaurlaritzak ematen ditu (euskalmet.euskadi.eus).", est_e)
     return [t, Spacer(1, 1.5), nota]
 
 
