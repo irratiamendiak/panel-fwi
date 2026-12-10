@@ -67,8 +67,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: PDF-Basugix-${{ github.run_id }}
-          path: Basugix_*.pdf
+          name: PDF-GBSI-${{ github.run_id }}
+          path: GBSI_*.pdf
           if-no-files-found: warn
           retention-days: 7
 
