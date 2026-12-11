@@ -1,0 +1,54 @@
+name: Actualizar avisos
+
+on:
+  schedule:
+    # Ciclo ligero cada hora (UTC): lecturas de 10 minutos de lluvia y viento y recálculo de avisos.
+    # El FWI diario sigue en actualizar.yml; este flujo no toca el histórico ni envía correos ni Telegram.
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fwi              # el mismo grupo que actualizar.yml: nunca se ejecutan a la vez
+  cancel-in-progress: false
+
+jobs:
+  avisos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias
+        run: pip install pyjwt cryptography requests reportlab numpy pillow
+
+      - name: Actualizar lluvia, viento y avisos
+        env:
+          EUSKALMET_KEY: ${{ secrets.EUSKALMET_KEY }}
+          EUSKALMET_EMAIL: ${{ secrets.EUSKALMET_EMAIL }}
+        run: |
+          umask 077
+          CLAVE="$RUNNER_TEMP/clave.pem"
+          printf '%s\n' "$EUSKALMET_KEY" > "$CLAVE"
+          trap 'rm -f "$CLAVE"' EXIT
+          git config user.name "fwi-bot"
+          git config user.email "fwi-bot@users.noreply.github.com"
+          for intento in 1 2 3 4; do
+            python actualizar_fwi.py --solo-avisos --tiempo-max 8 --clave "$CLAVE"
+            git add datos docs/data
+            if git diff --staged --quiet; then echo "Sin cambios que guardar."; exit 0; fi
+            git commit -q -m "Avisos $(date -u +%FT%H:%MZ)"
+            if git push -q; then echo "Avisos guardados (intento $intento)."; exit 0; fi
+            echo "Otra ejecución ha guardado datos antes (intento $intento): se recalcula sobre la versión actual..."
+            sleep $((intento * 10))
+            git fetch -q origin main
+            git reset -q --hard origin/main
+          done
+          echo "No se han podido guardar los avisos tras 4 intentos."
+          exit 1

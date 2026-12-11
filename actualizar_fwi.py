@@ -1620,6 +1620,7 @@ def main() -> int:
     p.add_argument("--dias-json", type=int, default=DIAS_JSON, help="Días recientes que se publican en la web")
     p.add_argument("--sin-prevision", action="store_true", help="No calcula la previsión a 0-3 días")
     p.add_argument("--tiempo-max", type=float, default=12.0, help="Minutos máximos de descarga de Euskalmet antes de seguir con lo que haya")
+    p.add_argument("--solo-avisos", action="store_true", help="Solo actualiza las redes de pluviómetros y anemómetros y recalcula los avisos (ciclo ligero, cada hora)")
     p.add_argument("--ffmc", type=float, default=85.0)
     p.add_argument("--dmc", type=float, default=6.0)
     p.add_argument("--dc", type=float, default=15.0)
@@ -1654,6 +1655,24 @@ def main() -> int:
     limite = time.monotonic() + a.tiempo_max*60
     ew.FICHERO_SENSORES = SENSORES
     SENSORES.parent.mkdir(parents=True, exist_ok=True)
+    if a.solo_avisos:
+        # ciclo ligero de avisos: lecturas de 10 minutos de lluvia y viento + avisos. No toca el FWI ni el histórico.
+        alm = ew.Almacen(cli)
+        for etiqueta, f in (("pluviómetros", actualizar_red_lluvia), ("anemómetros", actualizar_red_viento)):
+            try:
+                f(alm, ahora, limite)
+            except Exception as e:
+                print(f"No se ha podido actualizar la red de {etiqueta}:", type(e).__name__, e)
+        if av is None:
+            print("Falta avisos.py: no se calculan avisos.")
+            return 1
+        try:
+            av.actualizar(ahora)
+        except Exception as e:
+            print("No se han podido calcular los avisos:", type(e).__name__, e)
+            return 1
+        print(f"\nListo (solo avisos): {cli.llamadas} llamadas a la API.")
+        return 0
     try:
         sensores = ew.cargar_sensores(cli, dia_fin - timedelta(days=1))
     except RuntimeError as e:
