@@ -4116,7 +4116,7 @@ emitida,estacion,fecha,adelanto,fwi,min,max,clase,calculado,ifg,clase_ifg,icona
 2026-12-18,Zizurkil,2026-12-20,2,0.0,0.0,3.6,Muy bajo,0,0.27,Muy bajo,0
 2026-12-18,Zizurkil,2026-12-21,3,0.0,0.0,3.9,Muy bajo,0,0.27,Muy bajo,0
 2026-12-19,Altzola,2026-12-19,0,0.0,0.0,1.9,Muy bajo,1,0.27,Muy bajo,0
-2026-12-19,Altzola,2026-12-20,1,0.0,0.0,3.0,Muy bajo,0,0.27,Muy bajo,1
+2026-12-19,Altzola,2026-12-20,1,0.0,0.0,3.0,Muy bajo,0,0.27,Muy bajo,0
 2026-12-19,Altzola,2026-12-21,2,0.0,0.0,3.6,Muy bajo,0,0.27,Muy bajo,0
 2026-12-19,Altzola,2026-12-22,3,0.0,0.0,3.9,Muy bajo,0,0.27,Muy bajo,0
 2026-12-19,Arrasate,2026-12-19,0,0.1,0.0,1.9,Muy bajo,1,0.28,Muy bajo,1
@@ -4132,7 +4132,7 @@ emitida,estacion,fecha,adelanto,fwi,min,max,clase,calculado,ifg,clase_ifg,icona
 2026-12-19,Bidania,2026-12-21,2,0.0,0.0,3.6,Muy bajo,0,0.27,Muy bajo,0
 2026-12-19,Bidania,2026-12-22,3,0.0,0.0,3.9,Muy bajo,0,0.27,Muy bajo,0
 2026-12-19,Gipuzkoa,2026-12-19,0,0.1,0.0,1.9,Muy bajo,1,0.3,Muy bajo,1
-2026-12-19,Gipuzkoa,2026-12-20,1,0.1,0.0,3.1,Muy bajo,0,0.3,Muy bajo,1
+2026-12-19,Gipuzkoa,2026-12-20,1,0.0,0.0,3.0,Muy bajo,0,0.3,Muy bajo,1
 2026-12-19,Gipuzkoa,2026-12-21,2,0.0,0.0,3.6,Muy bajo,0,0.3,Muy bajo,0
 2026-12-19,Gipuzkoa,2026-12-22,3,0.0,0.0,3.9,Muy bajo,0,0.3,Muy bajo,0
 2026-12-19,Miramon,2026-12-19,0,0.0,0.0,1.9,Muy bajo,1,0.27,Muy bajo,0
@@ -4148,11 +4148,11 @@ emitida,estacion,fecha,adelanto,fwi,min,max,clase,calculado,ifg,clase_ifg,icona
 2026-12-19,Ordizia,2026-12-21,2,0.0,0.0,3.6,Muy bajo,0,0.27,Muy bajo,0
 2026-12-19,Ordizia,2026-12-22,3,0.0,0.0,3.9,Muy bajo,0,0.27,Muy bajo,0
 2026-12-19,Pasaia,2026-12-19,0,0.0,0.0,1.9,Muy bajo,1,0.27,Muy bajo,1
-2026-12-19,Pasaia,2026-12-20,1,0.5,0.0,3.5,Muy bajo,0,0.43,Muy bajo,4
+2026-12-19,Pasaia,2026-12-20,1,0.3,0.0,3.3,Muy bajo,0,0.36,Muy bajo,4
 2026-12-19,Pasaia,2026-12-21,2,0.0,0.0,3.6,Muy bajo,0,0.27,Muy bajo,0
 2026-12-19,Pasaia,2026-12-22,3,0.0,0.0,3.9,Muy bajo,0,0.27,Muy bajo,0
 2026-12-19,Zarautz,2026-12-19,0,0.0,0.0,1.9,Muy bajo,1,0.27,Muy bajo,1
-2026-12-19,Zarautz,2026-12-20,1,0.4,0.0,3.3,Muy bajo,0,0.38,Muy bajo,4
+2026-12-19,Zarautz,2026-12-20,1,0.3,0.0,3.3,Muy bajo,0,0.37,Muy bajo,4
 2026-12-19,Zarautz,2026-12-21,2,0.0,0.0,3.6,Muy bajo,0,0.27,Muy bajo,1
 2026-12-19,Zarautz,2026-12-22,3,0.0,0.0,3.9,Muy bajo,0,0.27,Muy bajo,1
 2026-12-19,Zegama,2026-12-19,0,0.1,0.0,2.0,Muy bajo,1,0.48,Muy bajo,3
@@ -4160,6 +4160,6 @@ emitida,estacion,fecha,adelanto,fwi,min,max,clase,calculado,ifg,clase_ifg,icona
 2026-12-19,Zegama,2026-12-21,2,0.0,0.0,3.6,Muy bajo,0,0.27,Muy bajo,0
 2026-12-19,Zegama,2026-12-22,3,0.0,0.0,3.9,Muy bajo,0,0.27,Muy bajo,0
 2026-12-19,Zizurkil,2026-12-19,0,0.0,0.0,1.9,Muy bajo,1,0.27,Muy bajo,0
-2026-12-19,Zizurkil,2026-12-20,1,0.0,0.0,3.0,Muy bajo,0,0.27,Muy bajo,3
+2026-12-19,Zizurkil,2026-12-20,1,0.0,0.0,3.0,Muy bajo,0,0.27,Muy bajo,0
 2026-12-19,Zizurkil,2026-12-21,2,0.0,0.0,3.6,Muy bajo,0,0.27,Muy bajo,0
 2026-12-19,Zizurkil,2026-12-22,3,0.0,0.0,3.9,Muy bajo,0,0.27,Muy bajo,0
