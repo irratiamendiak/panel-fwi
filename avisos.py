@@ -16,6 +16,8 @@ Salida: docs/data/avisos.json (para la web, el informe y las notificaciones).
 """
 import json
 import math
+import urllib.parse
+import urllib.request
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -99,8 +101,6 @@ def avisos_viento(rachas, hoy, estaciones, cfg):
     for e in estaciones:
         cod = e["cod"]; zona, alt = zona_viento(cod, cfg)
         rh = (rachas.get(hoy) or {}).get(cod); ra = (rachas.get(ayer) or {}).get(cod)
-        if rh is None and ra is None:
-            continue
         f = {"cod": cod, "nombre": e["nombre"], "lat": e["lat"], "lon": e["lon"], "zona": zona, "altitud": alt,
              "racha_hoy": rh[0] if rh else None, "hora_hoy": rh[1] if rh else None,
              "dir_hoy": rh[2] if rh and len(rh) > 2 else None, "sector_hoy": sector(rh[2]) if rh and len(rh) > 2 else None,
@@ -153,11 +153,7 @@ def avisos_lluvia(dias, estaciones, ahora, cfg, qc=None):
     filas = []
     for e in estaciones:
         serie = serie_lluvia(dias, e["cod"], hasta)
-        if not serie:
-            continue
-        acum, mx1h, cuando, n, mx10 = lluvia_estacion(serie, q)
-        if acum is None and mx1h is None:
-            continue
+        acum, mx1h, cuando, n, mx10 = lluvia_estacion(serie, q) if serie else (None, None, None, 0, None)
         f = {"cod": e["cod"], "nombre": e["nombre"], "lat": e["lat"], "lon": e["lon"], "acum_24h": acum, "max_1h": mx1h,
              "hora_max_1h": cuando.strftime("%H:%M") if cuando else None, "lecturas_24h": n}
         # plausibilidad: lecturas imposibles (sensor averiado) no generan aviso
@@ -249,6 +245,98 @@ def coordenadas_zonas(ruta=ZONAS):
     return c
 
 
+# ---------------------------------------------------------------- previsión a 3 días de lluvia y viento (Open-Meteo, cada hora)
+OPEN_METEO = "https://api.open-meteo.com/v1/forecast"
+
+
+def _json_url(url, timeout=30, intentos=3):
+    import time
+    ultimo = None
+    for i in range(intentos):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "panel-fwi-avisos"}), timeout=timeout) as r:
+                return json.loads(r.read().decode("utf-8"))
+        except Exception as e:
+            ultimo = e; time.sleep(2 * (i + 1))
+    raise ultimo
+
+
+def descargar_previsiones(puntos, dias=3, trozo=40):
+    """puntos: {clave: (lat, lon)} -> {clave: {'time': [...], 'precip': [...], 'racha': [...]}}. Una sola llamada
+    por cada 40 puntos; horas locales de Madrid; racha = máximo de la hora anterior (km/h); precipitación en mm/h."""
+    out, claves = {}, list(puntos)
+    for i in range(0, len(claves), trozo):
+        ch = claves[i:i + trozo]
+        q = {"latitude": ",".join(f"{puntos[c][0]:.4f}" for c in ch), "longitude": ",".join(f"{puntos[c][1]:.4f}" for c in ch),
+             "hourly": "precipitation,wind_gusts_10m", "timezone": "Europe/Madrid", "wind_speed_unit": "kmh",
+             "past_days": 1, "forecast_days": dias + 1}
+        datos = _json_url(OPEN_METEO + "?" + urllib.parse.urlencode(q, safe=","))
+        datos = datos if isinstance(datos, list) else [datos]
+        for c, d in zip(ch, datos):
+            h = d.get("hourly") or {}
+            out[c] = {"time": h.get("time", []), "precip": h.get("precipitation", []), "racha": h.get("wind_gusts_10m", [])}
+    return out
+
+
+def resumir_dias(serie, ahora, dias=3):
+    """Por día local (hoy = solo las horas que faltan, y los 3 siguientes completos): racha máxima y su hora,
+    máximo de 1 hora y acumulado máximo de 24 h seguidas de lluvia."""
+    t, p, r = serie.get("time", []), serie.get("precip", []), serie.get("racha", [])
+    hoy = ahora.date(); res = []
+    for ad in range(dias + 1):
+        dia = (hoy + timedelta(days=ad)).isoformat()
+        idx = [i for i, x in enumerate(t) if x[:10] == dia and (ad > 0 or int(x[11:13]) >= ahora.hour)]
+        if not idx:
+            continue
+        item = {"fecha": dia, "adelanto": ad}
+        ra = [(r[i], i) for i in idx if i < len(r) and r[i] is not None]
+        if ra:
+            m, i = max(ra); item["racha"] = round(m, 1); item["hora_racha"] = t[i][11:16]
+        pr = [p[i] for i in idx if i < len(p) and p[i] is not None]
+        if pr:
+            item["max_1h"] = round(max(pr), 1)
+        sumas = [sum(p[i - 23:i + 1]) for i in idx if i >= 23 and i < len(p) and all(v is not None for v in p[i - 23:i + 1])]
+        if sumas:
+            item["acum_24h"] = round(max(sumas), 1)
+        res.append(item)
+    return res
+
+
+def anadir_prevision(filas, previsiones, prefijo, ahora, cfg, tipo):
+    """Añade a cada fila (lluvia o viento) su previsión a 3 días con el nivel de cada día. Los avisos a 2 o más días vista se
+    marcan «probables»."""
+    pdes = cfg.get("prevision", {}).get("probable_desde_adelanto", 2)
+    for f in filas:
+        serie = previsiones.get(prefijo + f["cod"])
+        f["prevision"] = []
+        if not serie:
+            continue
+        for d in resumir_dias(serie, ahora):
+            if tipo == "viento":
+                if d.get("racha") is None:
+                    continue
+                n = nivel(d["racha"], cfg["viento"]["racha_max_kmh"][f["zona"]])
+                f["prevision"].append({"fecha": d["fecha"], "adelanto": d["adelanto"], "racha": d["racha"], "hora": d.get("hora_racha"),
+                                       "nivel": n, "probable": d["adelanto"] >= pdes})
+            else:
+                n24, n1 = nivel(d.get("acum_24h"), cfg["lluvia"]["acum_24h_lm2"]), nivel(d.get("max_1h"), cfg["lluvia"]["acum_1h_lm2"])
+                f["prevision"].append({"fecha": d["fecha"], "adelanto": d["adelanto"], "acum_24h": d.get("acum_24h"), "max_1h": d.get("max_1h"),
+                                       "nivel_24h": n24, "nivel_1h": n1, "nivel": max(n24, n1), "probable": d["adelanto"] >= pdes})
+
+
+def resumen_prevision(filas, ahora, cfg, valor):
+    """Por día (0 a 3): nivel más alto previsto y las estaciones que lo alcanzan (las 3 con más valor)."""
+    pdes = cfg.get("prevision", {}).get("probable_desde_adelanto", 2); out = []
+    for ad in range(4):
+        l = [(f["nombre"], p["nivel"], valor(p), p) for f in filas if not f.get("dudoso") for p in f.get("prevision", []) if p["adelanto"] == ad]
+        if not l:
+            continue
+        m = max(n for _, n, _, _ in l)
+        top = sorted((x for x in l if x[1] == m and m > 0), key=lambda x: -(x[2] or 0))[:3]
+        out.append({"adelanto": ad, "fecha": l[0][3]["fecha"], "nivel": m, "nombre": NIVELES[m], "estaciones": [x[0] for x in top], "probable": ad >= pdes})
+    return out
+
+
 def resumen(filas, campo="nivel"):
     mx = max((f[campo] for f in filas), default=0)
     return {"nivel": mx, "nombre": NIVELES[mx], "estaciones": [f["nombre"] for f in filas if f[campo] == mx and mx > 0],
@@ -266,7 +354,17 @@ def actualizar(ahora, ruta_salida=SALIDA, cfg=None):
     web_v = cargar(RED_VIENTO_WEB, {}).get("estaciones", [])
     ll = avisos_lluvia(est_ll, [{k: e[k] for k in ("cod", "nombre", "lat", "lon")} for e in web_ll], ahora.replace(tzinfo=None), cfg)
     vi = avisos_viento(cargar(RACHAS, {}), ahora.date(), [{k: e[k] for k in ("cod", "nombre", "lat", "lon")} for e in web_v], cfg)
+    prev, prev_ok = {}, False
+    try:                                                        # previsión de lluvia y racha (Open-Meteo); si falla, quedan los avisos medidos
+        puntos = {"l:" + e["cod"]: (e["lat"], e["lon"]) for e in web_ll}
+        puntos.update({"v:" + e["cod"]: (e["lat"], e["lon"]) for e in web_v})
+        prev = descargar_previsiones(puntos); prev_ok = bool(prev)
+    except Exception as e:
+        print("No se ha podido descargar la previsión de Open-Meteo:", type(e).__name__, str(e)[:150])
+    anadir_prevision(ll, prev, "l:", ahora, cfg, "lluvia"); anadir_prevision(vi, prev, "v:", ahora, cfg, "viento")
     rl, rv = resumen(ll), resumen(vi)
+    rl["prevision"] = resumen_prevision(ll, ahora, cfg, lambda p: max(p.get("acum_24h") or 0, (p.get("max_1h") or 0) * 4))
+    rv["prevision"] = resumen_prevision(vi, ahora, cfg, lambda p: p.get("racha"))
     fu = None
     try:
         fu, est_f = avisos_fuego(cargar(FWI_JSON, {}), cfg, cargar(ESTADO_FUEGO, {}), coordenadas_zonas())
@@ -277,7 +375,7 @@ def actualizar(ahora, ruta_salida=SALIDA, cfg=None):
         print("No se han podido calcular los avisos de incendios:", type(e).__name__, e)
     rf = fu["resumen"] if fu else {"nivel": 0, "nombre": NIVELES[0], "zonas": [], "prevision": []}
     out = {"actualizado": ahora.isoformat(timespec="minutes"), "oficial": False, "version": 1,
-           "fuente_umbrales": cfg["fuente"], "niveles": NIVELES, "niveles_eu": NIVELES_EU,
+           "fuente_umbrales": cfg["fuente"], "niveles": NIVELES, "niveles_eu": NIVELES_EU, "prevision_ok": prev_ok,
            "resumen": {"lluvia": rl, "viento": rv, "fuego": rf, "nivel": max(rl["nivel"], rv["nivel"], rf["nivel"])},
            "lluvia": ll, "viento": vi, "fuego": fu,
            "umbrales": {"lluvia": cfg["lluvia"], "viento": cfg["viento"]["racha_max_kmh"], "fuego": cfg["fuego"]["umbrales"]},

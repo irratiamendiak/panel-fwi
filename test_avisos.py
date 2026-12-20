@@ -4,6 +4,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = AQUI if os.path.exists(os.path.join(AQUI, "avisos.py")) else os.path.dirname(AQUI)     # el test puede estar en la raíz o en tests/
 sys.path.insert(0, RAIZ)
 import avisos as av
+av.descargar_previsiones = lambda puntos, **k: {}          # sin red en las pruebas
 
 # Se trabaja en una carpeta temporal: el test escribe datos/ y docs/data/ y NO debe tocar los del repositorio.
 _tmp = tempfile.mkdtemp()
@@ -97,4 +98,43 @@ assert st == {"fecha": "2026-12-06", "previo": {"A": 0, "B": 1}, "niveles": {"A"
 out_f2, st2 = av.avisos_fuego(fwi, cfg, st, {})
 assert [z["nivel"] for z in out_f2["zonas"]] == [z["nivel"] for z in out_f["zonas"]] and st2 == st
 print("pruebas de incendios ok")
+
+# ---------- previsión a 3 días de lluvia y viento (series horarias simuladas con el formato de Open-Meteo)
+def idx(dia, hora): return (dia + 1) * 24 + hora                      # dia 0 = hoy; la serie empieza ayer a las 00:00 (past_days=1)
+def serie(base_r, base_w, picos_r=None, picos_w=None):
+    d0 = datetime(2026, 12, 5); T = [(d0 + timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M") for h in range(5 * 24)]
+    P = [base_r] * len(T); R = [base_w] * len(T)
+    for (d, h), v in (picos_r or {}).items(): P[idx(d, h)] = v
+    for (d, h), v in (picos_w or {}).items(): R[idx(d, h)] = v
+    return {"time": T, "precip": P, "racha": R}
+S = {}
+for cod in ("B096", "W2", "W3", "W4", "W5"): S["v:" + cod] = serie(0, 30)
+S["v:B096"] = serie(0, 30, picos_w={(2, 15): 105.0})                              # +2 días: 105 km/h en zona expuesta -> amarillo, probable
+S["v:W2"] = serie(0, 30, picos_w={(1, 12): 125.0})                                 # +1 día: 125 km/h en zona no expuesta -> rojo
+S["v:W3"] = serie(0, 30, picos_w={(0, 8): 150.0, (0, 18): 90.0})                   # hoy: el pico de las 8:00 ya pasó (son las 10:00); queda 90 a las 18:00 -> amarillo
+for cod in ("A", "B", "F", "C1", "C2", "C3", "D", "E"): S["l:" + cod] = serie(0.5, 20)
+S["l:A"] = serie(0.5, 20, picos_r={(1, h): 12.0 for h in range(6, 12)})            # 6 h seguidas de 12 mm: 24 h = 81 mm -> naranja
+S["l:B"] = serie(0.5, 20, picos_r={(2, 9): 16.0})                                  # 16 mm en una hora -> amarillo por 1 h
+av.descargar_previsiones = lambda puntos, **k: {c: S[c] for c in puntos if c in S}
+out2 = av.actualizar(ahora)
+if os.environ.get("AVISOS_COPIA"):
+    shutil.copy("docs/data/avisos.json", os.environ["AVISOS_COPIA"])      # para probar el banner con este JSON
+vf = {f["cod"]: {p["adelanto"]: p for p in f["prevision"]} for f in out2["viento"]}
+lf = {f["cod"]: {p["adelanto"]: p for p in f["prevision"]} for f in out2["lluvia"]}
+assert out2["prevision_ok"] and len(vf["B096"]) == 4
+assert (vf["B096"][2]["racha"], vf["B096"][2]["hora"], vf["B096"][2]["nivel"], vf["B096"][2]["probable"]) == (105.0, "15:00", 1, True)
+assert (vf["W2"][1]["nivel"], vf["W2"][1]["probable"]) == (3, False)
+assert (vf["W3"][0]["racha"], vf["W3"][0]["nivel"]) == (90.0, 1)                    # solo cuentan las horas que faltan de hoy
+assert lf["A"][1]["acum_24h"] == 81.0 and lf["A"][1]["nivel_24h"] == 2 and lf["A"][1]["max_1h"] == 12.0 and lf["A"][1]["nivel_1h"] == 0
+assert lf["B"][2]["max_1h"] == 16.0 and lf["B"][2]["nivel_1h"] == 1 and lf["B"][2]["nivel_24h"] == 0
+rvp = {p["adelanto"]: p for p in out2["resumen"]["viento"]["prevision"]}
+assert rvp[1]["nivel"] == 3 and rvp[1]["estaciones"] == ["Ventosa-rojo"] and rvp[2]["nivel"] == 1 and "Puerto de Pasaia" in rvp[2]["estaciones"]
+rlp = {p["adelanto"]: p for p in out2["resumen"]["lluvia"]["prevision"]}
+assert rlp[1]["nivel"] == 2 and rlp[1]["estaciones"] == ["Mojada-fuerte"] and rlp[1]["probable"] is False
+# un fallo de Open-Meteo deja los avisos medidos y marca prevision_ok = False
+def falla(puntos, **k): raise OSError("sin red")
+av.descargar_previsiones = falla
+out3 = av.actualizar(ahora)
+assert out3["prevision_ok"] is False and out3["resumen"]["viento"]["nivel"] == 3 and out3["resumen"]["viento"]["prevision"] == []
+print("pruebas de previsión ok")
 print("todas las pruebas ok")

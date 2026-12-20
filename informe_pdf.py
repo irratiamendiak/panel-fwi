@@ -717,20 +717,36 @@ AV_FG = ["#ffffff", "#0f2a3d", "#0f2a3d", "#ffffff"]
 
 
 def _detalle_av(av, clave):
-    """Dos líneas con las estaciones que marcan el nivel máximo de lluvia o viento."""
-    filas = av.get(clave, [])
-    mx = max((f["nivel"] for f in filas), default=0)
+    """(nivel, líneas) de lluvia o viento: el nivel más alto entre lo medido hoy y la previsión a 3 días, con el día en que ocurre."""
+    filas = [f for f in av.get(clave, []) if not f.get("dudoso")]
+    r = av["resumen"][clave]; mx, ad, fecha, prob, tipo = r["nivel"], 0, None, False, "med"
+    for p in r.get("prevision", []):
+        if p["nivel"] > mx:
+            mx, ad, fecha, prob, tipo = p["nivel"], p["adelanto"], p["fecha"], p.get("probable", False), "prev"
     if mx == 0:
-        return mx, ["Abisurik ez"]
-    top = [f for f in filas if f["nivel"] == mx]
-    if clave == "viento":
-        top.sort(key=lambda f: -(f.get("racha_hoy") or 0))
-        txt = [f"{f['nombre']} · {fnum(f['racha_hoy'], 0)} km/h" + (f" ({f['sector_hoy']})" if f.get('sector_hoy') else "") for f in top[:2]]
+        return 0, ["Abisurik ez"]
+    if tipo == "med":
+        top = sorted((f for f in filas if f["nivel"] == mx), key=lambda f: -max(f.get("racha_hoy") or 0, f.get("acum_24h") or 0, (f.get("max_1h") or 0) * 4))
+        if clave == "viento":
+            txt = [f"{f['nombre']} · {fnum(f['racha_hoy'], 0)} km/h" + (f" {f['sector_hoy']}" if f.get("sector_hoy") else "") for f in top[:2]]
+        else:
+            txt = [f"{f['nombre']} · " + (f"{fnum(f['acum_24h'], 0)} l/m² 24 orduan" if f["nivel_24h"] >= f["nivel_1h"] else f"{fnum(f['max_1h'], 0)} l/m² ordu 1ean") for f in top[:2]]
+        txt.append("Gaur")
     else:
-        top.sort(key=lambda f: -max(f.get("acum_24h") or 0, f.get("max_1h") or 0))
-        txt = [f"{f['nombre']} · " + (f"{fnum(f['acum_24h'], 0)} l/m² 24 orduan" if f["nivel_24h"] >= f["nivel_1h"] else f"{fnum(f['max_1h'], 0)} l/m² ordu 1ean") for f in top[:2]]
-    if len(top) > 2:
-        txt.append(f"+{len(top) - 2} estazio gehiago")
+        cand = []
+        for f in filas:
+            for q in f.get("prevision", []):
+                if q["adelanto"] == ad and q["nivel"] == mx:
+                    cand.append((f, q))
+        if clave == "viento":
+            cand.sort(key=lambda x: -(x[1].get("racha") or 0))
+            txt = [f"{f['nombre']} · {fnum(q['racha'], 0)} km/h" for f, q in cand[:2]]
+        else:
+            cand.sort(key=lambda x: -max(x[1].get("acum_24h") or 0, (x[1].get("max_1h") or 0) * 4))
+            txt = [f"{f['nombre']} · " + (f"{fnum(q['acum_24h'], 0)} l/m² 24 orduan" if q["nivel_24h"] >= q["nivel_1h"] else f"{fnum(q['max_1h'], 0)} l/m² ordu 1ean") for f, q in cand[:2]]
+        txt.append(("Gaur" if ad == 0 else ffecha(fecha)) + (" (probablea)" if prob else ""))
+    if len(top if tipo == "med" else cand) > 2:
+        txt.insert(2, f"+{len(top if tipo == 'med' else cand) - 2} estazio gehiago")
     return mx, txt
 
 
@@ -742,12 +758,13 @@ def franja_avisos(av, ancho=186 * mm):
         cel.append((etq, AV_TXT[mx], AV_COL[mx], AV_FG[mx], txt))
     fu = av.get("fuego")
     if fu:
-        r = fu["resumen"]; mx = r["nivel"]
-        txt = ([", ".join(r["zonas"][:3]) + (f" +{len(r['zonas']) - 3}" if len(r["zonas"]) > 3 else "")] if mx else ["Abisurik ez"])
-        pv = max(r.get("prevision", []), key=lambda p: (p["nivel"], -p["adelanto"]), default=None)      # el nivel más alto previsto (el más próximo si empatan)
-        pv = pv if pv and pv["nivel"] > mx else None
-        if pv:
-            txt.append(f"{ffecha(pv['fecha'])}: {AV_TXT[pv['nivel']]}" + (" (probablea)" if pv.get("probable") else ""))
+        r = fu["resumen"]; mx, ad, fecha, prob, zonas, tipo = r["nivel"], 0, None, False, r["zonas"], "med"
+        for q in r.get("prevision", []):                         # el nivel más alto entre hoy y la previsión a 3 días
+            if q["nivel"] > mx:
+                mx, ad, fecha, prob, zonas, tipo = q["nivel"], q["adelanto"], q["fecha"], q.get("probable", False), q.get("zonas", []), "prev"
+        txt = ([", ".join(zonas[:3]) + (f" +{len(zonas) - 3}" if len(zonas) > 3 else "")] if mx else ["Abisurik ez"])
+        if mx:
+            txt.append(("Gaur" if tipo == "med" else ffecha(fecha)) + (" (probablea)" if prob else ""))
         if fu.get("provisional"):
             txt.append("Behin-behineko kalibrazioa")
         cel.append(("Sute-arriskua", AV_TXT[mx], AV_COL[mx], AV_FG[mx], txt))
@@ -763,8 +780,8 @@ def franja_avisos(av, ancho=186 * mm):
     for i, (_, _, c_, _, _) in enumerate(cel):
         est.append(("BACKGROUND", (i, 0), (i, 0), colors.HexColor(c_)))
     t.setStyle(TableStyle(est))
-    nota = Paragraph("<b>Abisu automatikoak</b>, Euskalmeten neurtutako datuekin kalkulatuak (haizea: haize bolada maximoa eta norabidea; euria: 1 eta 24 orduko metatua; "
-                     "Euskalmeten PE-005 mugak; sute-arriskua: Basugix indizea, EGIF 2010-2025 kalibrazioarekin). <b>Ez dira ofizialak</b>: ofizialak Eusko Jaurlaritzak ematen ditu (euskalmet.euskadi.eus).", est_e)
+    nota = Paragraph("<b>Abisu automatikoak</b>, Euskalmeten neurtutako datuekin kalkulatuak (haizea: haize bolada maximoa; euria: 1 eta 24 orduko metatua; Euskalmeten PE-005 mugak; "
+                     "gaurko datuak eta 3 eguneko iragarpena, Open-Meteo; sute-arriskua: Basugix indizea, EGIF 2010-2025 kalibrazioarekin). <b>Ez dira ofizialak</b>: ofizialak Eusko Jaurlaritzak ematen ditu (euskalmet.euskadi.eus).", est_e)
     return [t, Spacer(1, 1.5), nota]
 
 
