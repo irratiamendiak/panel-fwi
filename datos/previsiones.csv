@@ -4179,7 +4179,7 @@ emitida,estacion,fecha,adelanto,fwi,min,max,clase,calculado,ifg,clase_ifg,icona
 2026-12-20,Bidania,2026-12-21,1,0.0,0.0,3.0,Muy bajo,0,0.27,Muy bajo,0
 2026-12-20,Bidania,2026-12-22,2,0.0,0.0,3.6,Muy bajo,0,0.27,Muy bajo,0
 2026-12-20,Bidania,2026-12-23,3,0.0,0.0,3.9,Muy bajo,0,0.27,Muy bajo,0
-2026-12-20,Gipuzkoa,2026-12-20,0,0.0,0.0,1.9,Muy bajo,1,0.3,Muy bajo,1
+2026-12-20,Gipuzkoa,2026-12-20,0,0.0,0.0,1.9,Muy bajo,1,0.3,Muy bajo,0
 2026-12-20,Gipuzkoa,2026-12-21,1,0.0,0.0,3.0,Muy bajo,0,0.3,Muy bajo,0
 2026-12-20,Gipuzkoa,2026-12-22,2,0.0,0.0,3.6,Muy bajo,0,0.3,Muy bajo,0
 2026-12-20,Gipuzkoa,2026-12-23,3,0.0,0.0,3.9,Muy bajo,0,0.3,Muy bajo,0
@@ -4195,11 +4195,11 @@ emitida,estacion,fecha,adelanto,fwi,min,max,clase,calculado,ifg,clase_ifg,icona
 2026-12-20,Ordizia,2026-12-21,1,0.0,0.0,3.0,Muy bajo,0,0.43,Muy bajo,0
 2026-12-20,Ordizia,2026-12-22,2,0.0,0.0,3.6,Muy bajo,0,0.27,Muy bajo,0
 2026-12-20,Ordizia,2026-12-23,3,0.0,0.0,3.9,Muy bajo,0,0.27,Muy bajo,0
-2026-12-20,Pasaia,2026-12-20,0,0.1,0.0,1.9,Muy bajo,1,0.29,Muy bajo,4
+2026-12-20,Pasaia,2026-12-20,0,0.0,0.0,1.9,Muy bajo,1,0.28,Muy bajo,3
 2026-12-20,Pasaia,2026-12-21,1,0.0,0.0,3.0,Muy bajo,0,0.27,Muy bajo,0
 2026-12-20,Pasaia,2026-12-22,2,0.0,0.0,3.6,Muy bajo,0,0.27,Muy bajo,0
 2026-12-20,Pasaia,2026-12-23,3,0.0,0.0,3.9,Muy bajo,0,0.27,Muy bajo,0
-2026-12-20,Zarautz,2026-12-20,0,0.1,0.0,1.9,Muy bajo,1,0.29,Muy bajo,1
+2026-12-20,Zarautz,2026-12-20,0,0.1,0.0,2.0,Muy bajo,1,0.3,Muy bajo,1
 2026-12-20,Zarautz,2026-12-21,1,0.0,0.0,3.0,Muy bajo,0,0.27,Muy bajo,0
 2026-12-20,Zarautz,2026-12-22,2,0.1,0.0,3.7,Muy bajo,0,0.28,Muy bajo,1
 2026-12-20,Zarautz,2026-12-23,3,0.0,0.0,3.9,Muy bajo,0,0.43,Muy bajo,0
