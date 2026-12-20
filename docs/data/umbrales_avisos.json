@@ -74,5 +74,9 @@
     "probable_desde_adelanto": 2,
     "provisional": true,
     "calibracion": "Calibración provisional con los incendios EGIF de Gipuzkoa 2010-2025 y las 11 estaciones: por zona, ~2,3 episodios al año en amarillo, ~0,27 en naranja y ~0,09 en rojo. Revisar al disponer de incendios anteriores a 2010."
+  },
+  "prevision": {
+    "probable_desde_adelanto": 2,
+    "fuente": "Open-Meteo, cada hora: racha máxima (viento) y lluvia de 1 h y de 24 h seguidas"
   }
 }
