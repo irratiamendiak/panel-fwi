@@ -65969,7 +65969,7 @@ fecha,estacion,temperatura,humedad,viento,lluvia,direccion,origen
 2026-12-21,Bidania,5.5,94.8,9.9,43.3,298.0,
 2026-12-21,Berastegi,7.5,98.3,2.7,47.2,274.0,
 2026-12-21,Zegama,8.6,80.3,8.9,34.5,307.0,
-2026-12-21,Ordizia,9.1,86,5.1,43.3,219,lluvia:Bidania; temperatura:Open-Meteo; humedad:Open-Meteo; viento:Open-Meteo
+2026-12-21,Ordizia,9.1,86.0,5.1,43.3,219.0,lluvia:Bidania; temperatura:Open-Meteo; humedad:Open-Meteo; viento:Open-Meteo
 2026-12-21,Zizurkil,9.5,94.6,14.8,32.1,156.0,
 2026-12-21,Pasaia,11.1,80.9,19.4,39.11,237.0,
 2026-12-21,Zarautz,9.8,89.0,14.4,14.1,234.0,
