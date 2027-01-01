@@ -66085,13 +66085,14 @@ fecha,estacion,temperatura,humedad,viento,lluvia,direccion,origen
 2026-12-31,Altzola,8.5,93.3,9.1,9.9,261.0,
 2026-12-31,Zarautz,8.7,76.4,18.1,9.5,246.0,
 2026-12-31,Mutriku,9.8,84.0,13.4,12.1,256.0,
-2027-01-01,Arrasate,9.3,64,18.6,2.8,227,temperatura:Open-Meteo; humedad:Open-Meteo; viento:Open-Meteo; lluvia:Open-Meteo
-2027-01-01,Miramon,10.3,67,27.5,18.1,202,temperatura:Open-Meteo; humedad:Open-Meteo; viento:Open-Meteo; lluvia:Open-Meteo
-2027-01-01,Bidania,8.2,66,21.1,11.6,226,temperatura:Open-Meteo; humedad:Open-Meteo; viento:Open-Meteo; lluvia:Open-Meteo
-2027-01-01,Berastegi,9.4,70,15.9,11.0,218,temperatura:Open-Meteo; humedad:Open-Meteo; viento:Open-Meteo; lluvia:Open-Meteo
-2027-01-01,Zegama,7.3,71,41.3,10.3,227,temperatura:Open-Meteo; humedad:Open-Meteo; viento:Open-Meteo; lluvia:Open-Meteo
-2027-01-01,Ordizia,9.6,67,18.8,3.9,200,temperatura:Open-Meteo; humedad:Open-Meteo; viento:Open-Meteo; lluvia:Open-Meteo
-2027-01-01,Zizurkil,11.4,59,21.6,14.1,206,temperatura:Open-Meteo; humedad:Open-Meteo; viento:Open-Meteo; lluvia:Open-Meteo
-2027-01-01,Altzola,12.1,60,20.1,11.7,190,temperatura:Open-Meteo; humedad:Open-Meteo; lluvia:Open-Meteo
-2027-01-01,Zarautz,12.5,54,34.9,19.0,223,temperatura:Open-Meteo; humedad:Open-Meteo; viento:Open-Meteo; lluvia:Open-Meteo
+2027-01-01,Arrasate,9.3,64.0,18.6,2.8,227.0,temperatura:Open-Meteo; humedad:Open-Meteo; viento:Open-Meteo; lluvia:Open-Meteo
+2027-01-01,Miramon,10.3,67.0,27.5,18.1,202.0,temperatura:Open-Meteo; humedad:Open-Meteo; viento:Open-Meteo; lluvia:Open-Meteo
+2027-01-01,Bidania,8.2,66.0,21.1,11.6,226.0,temperatura:Open-Meteo; humedad:Open-Meteo; viento:Open-Meteo; lluvia:Open-Meteo
+2027-01-01,Berastegi,9.4,70.0,15.9,11.0,218.0,temperatura:Open-Meteo; humedad:Open-Meteo; viento:Open-Meteo; lluvia:Open-Meteo
+2027-01-01,Zegama,7.3,71.0,41.3,10.3,227.0,temperatura:Open-Meteo; humedad:Open-Meteo; viento:Open-Meteo; lluvia:Open-Meteo
+2027-01-01,Ordizia,9.6,67.0,18.8,3.9,200.0,temperatura:Open-Meteo; humedad:Open-Meteo; viento:Open-Meteo; lluvia:Open-Meteo
+2027-01-01,Zizurkil,11.4,59.0,21.6,14.1,206.0,temperatura:Open-Meteo; humedad:Open-Meteo; viento:Open-Meteo; lluvia:Open-Meteo
+2027-01-01,Pasaia,12.0,59,24.8,20.3,204,temperatura:Open-Meteo; humedad:Open-Meteo; viento:Open-Meteo; lluvia:Open-Meteo
+2027-01-01,Altzola,12.1,60.0,20.1,11.7,190.0,temperatura:Open-Meteo; humedad:Open-Meteo; lluvia:Open-Meteo
+2027-01-01,Zarautz,12.5,54.0,34.9,19.0,223.0,temperatura:Open-Meteo; humedad:Open-Meteo; viento:Open-Meteo; lluvia:Open-Meteo
 2027-01-01,Mutriku,12.8,59.0,21.8,11.3,218.0,
