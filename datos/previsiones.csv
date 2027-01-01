@@ -4743,7 +4743,7 @@ emitida,estacion,fecha,adelanto,fwi,min,max,clase,calculado,ifg,clase_ifg,icona
 2027-01-01,Altzola,2027-01-02,1,0.0,0.0,3.0,Muy bajo,0,0.27,Muy bajo,0
 2027-01-01,Altzola,2027-01-03,2,0.0,0.0,3.6,Muy bajo,0,0.27,Muy bajo,0
 2027-01-01,Altzola,2027-01-04,3,0.0,0.0,3.9,Muy bajo,0,0.27,Muy bajo,1
-2027-01-01,Arrasate,2027-01-01,0,0.1,0.0,1.9,Muy bajo,1,0.47,Muy bajo,3
+2027-01-01,Arrasate,2027-01-01,0,0.1,0.0,1.9,Muy bajo,1,0.46,Muy bajo,3
 2027-01-01,Arrasate,2027-01-02,1,0.0,0.0,3.0,Muy bajo,0,0.27,Muy bajo,0
 2027-01-01,Arrasate,2027-01-03,2,0.0,0.0,3.6,Muy bajo,0,0.27,Muy bajo,0
 2027-01-01,Arrasate,2027-01-04,3,0.0,0.0,3.9,Muy bajo,0,0.27,Muy bajo,0
@@ -4756,11 +4756,11 @@ emitida,estacion,fecha,adelanto,fwi,min,max,clase,calculado,ifg,clase_ifg,icona
 2027-01-01,Bidania,2027-01-03,2,0.0,0.0,3.6,Muy bajo,0,0.27,Muy bajo,0
 2027-01-01,Bidania,2027-01-04,3,0.0,0.0,3.9,Muy bajo,0,0.27,Muy bajo,0
 2027-01-01,Gipuzkoa,2027-01-01,0,0.1,0.0,2.0,Muy bajo,1,0.5,Muy bajo,2
-2027-01-01,Gipuzkoa,2027-01-02,1,0.0,0.0,3.0,Muy bajo,0,0.3,Muy bajo,0
+2027-01-01,Gipuzkoa,2027-01-02,1,0.0,0.0,3.0,Muy bajo,0,0.3,Muy bajo,1
 2027-01-01,Gipuzkoa,2027-01-03,2,0.0,0.0,3.6,Muy bajo,0,0.3,Muy bajo,0
 2027-01-01,Gipuzkoa,2027-01-04,3,0.0,0.0,3.9,Muy bajo,0,0.3,Muy bajo,1
 2027-01-01,Miramon,2027-01-01,0,0.0,0.0,1.9,Muy bajo,1,0.44,Muy bajo,1
-2027-01-01,Miramon,2027-01-02,1,0.0,0.0,3.0,Muy bajo,0,0.27,Muy bajo,0
+2027-01-01,Miramon,2027-01-02,1,0.0,0.0,3.0,Muy bajo,0,0.27,Muy bajo,1
 2027-01-01,Miramon,2027-01-03,2,0.0,0.0,3.6,Muy bajo,0,0.27,Muy bajo,0
 2027-01-01,Miramon,2027-01-04,3,0.0,0.0,3.9,Muy bajo,0,0.27,Muy bajo,1
 2027-01-01,Mutriku,2027-01-01,0,0.1,0.0,1.9,Muy bajo,1,0.46,Muy bajo,3
@@ -4771,15 +4771,15 @@ emitida,estacion,fecha,adelanto,fwi,min,max,clase,calculado,ifg,clase_ifg,icona
 2027-01-01,Ordizia,2027-01-02,1,0.0,0.0,3.0,Muy bajo,0,0.27,Muy bajo,0
 2027-01-01,Ordizia,2027-01-03,2,0.0,0.0,3.6,Muy bajo,0,0.27,Muy bajo,0
 2027-01-01,Ordizia,2027-01-04,3,0.0,0.0,3.9,Muy bajo,0,0.27,Muy bajo,0
-2027-01-01,Pasaia,2027-01-01,0,0.2,0.0,2.1,Muy bajo,1,0.54,Bajo,3
-2027-01-01,Pasaia,2027-01-02,1,0.1,0.0,3.0,Muy bajo,0,0.28,Muy bajo,3
+2027-01-01,Pasaia,2027-01-01,0,0.2,0.0,2.1,Muy bajo,1,0.55,Bajo,3
+2027-01-01,Pasaia,2027-01-02,1,0.1,0.0,3.1,Muy bajo,0,0.3,Muy bajo,4
 2027-01-01,Pasaia,2027-01-03,2,0.0,0.0,3.6,Muy bajo,0,0.43,Muy bajo,0
 2027-01-01,Pasaia,2027-01-04,3,0.0,0.0,3.9,Muy bajo,0,0.27,Muy bajo,3
 2027-01-01,Zarautz,2027-01-01,0,0.5,0.0,2.3,Muy bajo,1,0.66,Bajo,5
-2027-01-01,Zarautz,2027-01-02,1,0.1,0.0,3.0,Muy bajo,0,0.28,Muy bajo,3
+2027-01-01,Zarautz,2027-01-02,1,0.1,0.0,3.1,Muy bajo,0,0.31,Muy bajo,4
 2027-01-01,Zarautz,2027-01-03,2,0.0,0.0,3.6,Muy bajo,0,0.27,Muy bajo,0
 2027-01-01,Zarautz,2027-01-04,3,0.1,0.0,4.0,Muy bajo,0,0.31,Muy bajo,4
-2027-01-01,Zegama,2027-01-01,0,0.2,0.0,2.0,Muy bajo,1,0.53,Bajo,4
+2027-01-01,Zegama,2027-01-01,0,0.2,0.0,2.1,Muy bajo,1,0.53,Bajo,4
 2027-01-01,Zegama,2027-01-02,1,0.0,0.0,3.0,Muy bajo,0,0.27,Muy bajo,0
 2027-01-01,Zegama,2027-01-03,2,0.0,0.0,3.6,Muy bajo,0,0.27,Muy bajo,0
 2027-01-01,Zegama,2027-01-04,3,0.0,0.0,3.9,Muy bajo,0,0.27,Muy bajo,0
