@@ -1000,3 +1000,4 @@ fecha,estacion,T_media,T_max,T_min,HR_media,viento_media_kmh,direccion_media,llu
 2026-12-31,Zarautz,8.9,11.3,7.4,73.0,21.8,253,9.8,144,144,
 2026-12-31,Zegama,6.0,7.2,4.0,88.0,10.9,332,8.3,144,144,
 2026-12-31,Zizurkil,8.2,10.2,6.6,81.0,11.2,176,9.5,144,144,
+2027-01-01,Mutriku,11.0,12.6,9.1,66.0,17.8,209,6.4,,,Open-Meteo
